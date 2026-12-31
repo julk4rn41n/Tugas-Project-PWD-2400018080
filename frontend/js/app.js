@@ -6,6 +6,8 @@
   const API = window.TournamentAPI;
 
   const state = {
+    loading: true,
+    error: "",
     data: {
       summary: { total_klub: 0, total_pemain: 0, total_pertandingan: 0, total_gol: 0 },
       klub: [],
@@ -96,6 +98,8 @@
     if (prev) prev.remove();
     const el = document.createElement("div");
     el.className = "toast";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
     el.textContent = msg;
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 3200);
@@ -151,14 +155,31 @@
   // Data Fetching
   // =========================================================
   async function refreshOverview() {
+    state.loading = true;
+    state.error = "";
+    els.connectionBanner.textContent = "Memuat data turnamen...";
+    els.connectionBanner.classList.remove("hidden");
+    els.connectionBanner.classList.add("loading");
+    renderVisitorViews();
+
     try {
       const overview = await API.getOverview();
       state.data = overview;
+      state.loading = false;
       els.connectionBanner.classList.add("hidden");
+      els.connectionBanner.classList.remove("loading");
     } catch (err) {
+      state.loading = false;
+      state.error = err.message || "Tidak dapat terhubung ke PHP REST API.";
       els.connectionBanner.textContent =
-        "Tidak dapat terhubung ke PHP REST API / MySQL. Pastikan modul Apache dan MySQL di XAMPP Control Panel sudah berstatus Start (Running), dan buka lewat http://localhost/tournament-arena.";
+        "Tidak dapat memuat data. Periksa koneksi API/MySQL, lalu coba lagi.";
       els.connectionBanner.classList.remove("hidden");
+      els.connectionBanner.classList.remove("loading");
+      els.connectionBanner.innerHTML =
+        `<span>Gagal memuat data: ${esc(state.error)}</span>` +
+        `<button type="button" class="status-retry" id="statusRetryBtn">Coba Lagi</button>`;
+      const retryButton = document.getElementById("statusRetryBtn");
+      if (retryButton) retryButton.addEventListener("click", refreshOverview);
     }
     renderVisitorViews();
     if (state.adminViewOpen) renderAdminWorkspace();
@@ -168,6 +189,21 @@
   // Visitor Views (8 Fitur Halaman Pengunjung)
   // =========================================================
   function renderVisitorViews() {
+    if (state.loading) {
+      els.sumKlub.textContent = "...";
+      els.sumPemain.textContent = "...";
+      els.sumPertandingan.textContent = "...";
+      els.sumGol.textContent = "...";
+      els.clubsGrid.innerHTML = `<div class="empty-box loading-state"><span class="spinner" aria-hidden="true"></span>Memuat data klub...</div>`;
+      els.playersGrid.innerHTML = `<div class="empty-box loading-state"><span class="spinner" aria-hidden="true"></span>Memuat data pemain...</div>`;
+      els.standingsBody.innerHTML = `<tr><td colspan="7" class="loading-table">Memuat klasemen...</td></tr>`;
+      els.topScorersList.innerHTML = `<div class="empty-box loading-state">Memuat top skor...</div>`;
+      els.scheduleGrid.innerHTML = `<div class="empty-box loading-state">Memuat jadwal...</div>`;
+      els.resultsGrid.innerHTML = `<div class="empty-box loading-state">Memuat hasil...</div>`;
+      els.knockoutBracket.innerHTML = `<div class="empty-box loading-state">Memuat bagan gugur...</div>`;
+      return;
+    }
+
     // 1. Beranda Summary
     const s = state.data.summary || {};
     els.sumKlub.textContent = s.total_klub ?? 0;
@@ -1004,6 +1040,16 @@
       els.mobileMenuBtn.setAttribute("aria-expanded", String(open));
     });
 
+    document.addEventListener("error", (event) => {
+      const image = event.target;
+      if (!(image instanceof HTMLImageElement)) return;
+      if (image.dataset.fallbackApplied === "true") return;
+      image.dataset.fallbackApplied = "true";
+      image.alt = "Gambar tidak tersedia";
+      image.style.objectFit = "contain";
+      image.style.visibility = "hidden";
+    }, true);
+
     els.mainNav.addEventListener("click", (e) => {
       const link = e.target.closest(".nav-link");
       if (!link) return;
@@ -1011,6 +1057,7 @@
       els.mainNav.querySelectorAll(".nav-link").forEach((a) => a.classList.remove("active"));
       link.classList.add("active");
       els.mainNav.classList.remove("open");
+      els.mobileMenuBtn.setAttribute("aria-expanded", "false");
     });
 
     els.clubsGrid.addEventListener("click", (e) => {
@@ -1048,6 +1095,26 @@
     els.backToVisitorBtn.addEventListener("click", () => setAdminView(false));
     els.closeLoginModal.addEventListener("click", closeLoginModal);
     els.loginModal.addEventListener("click", (e) => { if (e.target === els.loginModal) closeLoginModal(); });
+    els.loginModal.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeLoginModal();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(els.loginModal.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+      )).filter((element) => !element.classList.contains("hidden") && element.offsetParent !== null);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
     els.adminLoginForm.addEventListener("submit", handleLoginSubmit);
 
     els.showForgotBtn.addEventListener("click", () => {

@@ -21,6 +21,10 @@ uploads/         file lokal untuk development; production menggunakan object sto
 
 Pengunjung adalah role `visitor` tanpa login dan hanya dapat membaca endpoint publik. Admin login dengan JWT role `admin` dan dapat menjalankan operasi tulis. Apache di root proyek mempertahankan URL `/` dan `/api/...` sambil meneruskan file ke folder source; `api/index.php` di root adalah entry point kompatibilitas yang memuat implementasi di `backend/api/`.
 
+## Frontend M3
+
+Frontend tersedia di [frontend/](frontend/) dan didokumentasikan pada [frontend/README.md](frontend/README.md). Fitur yang digunakan untuk M3 mencakup Fetch API asynchronous, indikator loading, empty/error state, filter data, responsivitas mobile, feedback interaksi, dan aksesibilitas dasar.
+
 ## Deploy aplikasi lengkap ke Vercel Container Beta
 
 Vercel menjalankan PHP melalui Container Runtime Beta. Repository ini memakai Dockerfile Apache/PHP sehingga frontend dan API berada pada origin yang sama. Database MySQL, object storage upload, serta layanan email tetap harus disediakan di luar container.

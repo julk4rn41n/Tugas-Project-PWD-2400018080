@@ -42,20 +42,34 @@ window.TournamentAPI = (function () {
       throw Object.assign(new Error("Sesi JWT tidak ditemukan. Silakan login kembali."), { status: 401 });
     }
 
+    const controller = typeof AbortController === "undefined" ? null : new AbortController();
+    const timeoutId = controller
+      ? setTimeout(() => controller.abort(), 15000)
+      : null;
     const opts = { method, headers };
+    if (controller) opts.signal = controller.signal;
     if (body !== null) {
       opts.body = JSON.stringify(body);
     }
 
     const cleanRoute = route.replace(/^\//, "");
-    const res = await fetch(`${API_BASE}?route=${encodeURIComponent(cleanRoute)}`, opts);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const err = new Error(data.error || `HTTP ${res.status}`);
-      err.status = res.status;
+    try {
+      const res = await fetch(`${API_BASE}?route=${encodeURIComponent(cleanRoute)}`, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.error || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        throw Object.assign(new Error("Permintaan API melewati batas waktu 15 detik."), { status: 408 });
+      }
       throw err;
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
-    return data;
   }
 
   async function uploadImage(file, type) {
@@ -64,18 +78,30 @@ window.TournamentAPI = (function () {
     formData.append("file", file);
     formData.append("type", type);
 
-    const res = await fetch(`${API_BASE}?route=upload`, {
-      method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      body: formData
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const err = new Error(data.error || `Upload gagal (${res.status})`);
-      err.status = res.status;
+    const controller = typeof AbortController === "undefined" ? null : new AbortController();
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 30000) : null;
+    try {
+      const res = await fetch(`${API_BASE}?route=upload`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+        signal: controller ? controller.signal : undefined
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.error || `Upload gagal (${res.status})`);
+        err.status = res.status;
+        throw err;
+      }
+      return data.path;
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        throw Object.assign(new Error("Unggah gambar melewati batas waktu 30 detik."), { status: 408 });
+      }
       throw err;
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
-    return data.path;
   }
 
   return {
