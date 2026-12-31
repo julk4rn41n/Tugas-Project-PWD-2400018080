@@ -1,0 +1,8 @@
+.git
+.git/**
+.env*
+dist
+vendor
+uploads/*
+!uploads/.htaccess
+api/config/.jwt_secret

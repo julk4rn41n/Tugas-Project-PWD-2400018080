@@ -104,7 +104,7 @@
   function renderLogo(logoPath, name, small = false) {
     const cls = small ? "club-logo-sm" : "club-logo";
     if (logoPath) {
-      return `<img src="${esc(logoPath)}" alt="Logo ${esc(name)}" class="${cls}" />`;
+      return `<img src="${esc(API.getAssetUrl(logoPath))}" alt="Logo ${esc(name)}" class="${cls}" />`;
     }
     const code = (name || "KB").replace(/[^a-zA-Z0-9]/g, "").slice(0, 3).toUpperCase() || "KB";
     return `<span class="${cls}">${esc(code)}</span>`;
@@ -112,7 +112,7 @@
 
   function renderPlayerPhoto(fotoPath, name) {
     if (fotoPath) {
-      return `<img src="${esc(fotoPath)}" alt="${esc(name)}" class="player-photo" />`;
+      return `<img src="${esc(API.getAssetUrl(fotoPath))}" alt="${esc(name)}" class="player-photo" />`;
     }
     const init = (name || "P")
       .split(" ")
@@ -492,13 +492,7 @@
     els.forgotSubmitBtn.disabled = true;
     els.forgotSubmitBtn.textContent = "Memproses...";
     try {
-      const resp = await fetch("api/index.php/auth/forgot-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: els.forgotEmail.value.trim() })
-      });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || data.message || "Gagal membuat token.");
+      const data = await API.forgotPassword(els.forgotEmail.value.trim());
       els.resetTokenInput.value = "";
       els.resetNewPassword.value = "";
       els.resetError.textContent = "";
@@ -519,16 +513,7 @@
     els.resetSubmitBtn.disabled = true;
     els.resetSubmitBtn.textContent = "Menyimpan...";
     try {
-      const resp = await fetch("api/index.php/auth/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          token: els.resetTokenInput.value.trim(),
-          password: els.resetNewPassword.value
-        })
-      });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || data.message || "Gagal mereset password.");
+      await API.resetPassword(els.resetTokenInput.value.trim(), els.resetNewPassword.value);
       showAuthView("login");
       els.loginError.textContent = "";
       showToast("Password berhasil diubah! Silakan login.");

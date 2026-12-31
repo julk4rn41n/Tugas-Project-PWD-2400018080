@@ -3,7 +3,18 @@
 // =========================================================
 
 window.TournamentAPI = (function () {
-  const API_BASE = "api/index.php";
+  const API_BASE = window.TA_API_BASE || "api/index.php";
+
+  function getAssetUrl(path) {
+    if (!path) return "";
+    try {
+      const apiUrl = new URL(API_BASE, window.location.href);
+      const backendRoot = new URL("../", apiUrl);
+      return new URL(path, backendRoot).toString();
+    } catch (_err) {
+      return path;
+    }
+  }
 
   localStorage.removeItem("ta_jwt_token");
   localStorage.removeItem("ta_admin_user");
@@ -70,8 +81,11 @@ window.TournamentAPI = (function () {
   return {
     getToken,
     setToken,
+    getAssetUrl,
     getUsername: () => sessionStorage.getItem("ta_admin_user") || "",
     login: (username, password) => request("POST", "auth/login", { username, password }),
+    forgotPassword: (email) => request("POST", "auth/forgot-password", { email }),
+    resetPassword: (token, password) => request("POST", "auth/reset-password", { token, password }),
     checkSession: () => request("GET", "auth/me", null, true),
     getOverview: () => request("GET", "overview"),
 

@@ -78,4 +78,41 @@ if (TA_IS_PRODUCTION) {
     if (!is_string($resetEmailFrom) || !filter_var($resetEmailFrom, FILTER_VALIDATE_EMAIL)) {
         throw new RuntimeException('TA_RESET_EMAIL_FROM wajib berupa alamat email valid di production.');
     }
+
+    $mailerDsn = getenv('TA_MAILER_DSN');
+    if (!is_string($mailerDsn) || trim($mailerDsn) === '') {
+        throw new RuntimeException('TA_MAILER_DSN wajib dikonfigurasi untuk email reset password di production.');
+    }
+
+    $storageDriver = strtolower((string) (getenv('TA_STORAGE_DRIVER') ?: 'local'));
+    if ($storageDriver === 's3') {
+        foreach (['TA_S3_ENDPOINT', 'TA_S3_BUCKET', 'TA_S3_ACCESS_KEY_ID', 'TA_S3_SECRET_ACCESS_KEY', 'TA_S3_PUBLIC_URL'] as $name) {
+            $value = getenv($name);
+            if (!is_string($value) || trim($value) === '') {
+                throw new RuntimeException($name . ' wajib dikonfigurasi untuk object storage.');
+            }
+        }
+        foreach (['TA_S3_ENDPOINT', 'TA_S3_PUBLIC_URL'] as $name) {
+            $url = parse_url((string) getenv($name));
+            if (!is_array($url) || ($url['scheme'] ?? '') !== 'https' || empty($url['host'])) {
+                throw new RuntimeException($name . ' harus berupa URL HTTPS yang valid.');
+            }
+        }
+    } elseif ($storageDriver !== 'local') {
+        throw new RuntimeException('TA_STORAGE_DRIVER hanya mendukung local atau s3.');
+    }
+
+    $dbCaPem = getenv('TA_DB_SSL_CA_PEM');
+    $dbCaPath = getenv('TA_DB_SSL_CA');
+    if (
+        (!is_string($dbCaPem) || trim($dbCaPem) === '')
+        && (!is_string($dbCaPath) || $dbCaPath === '' || !is_readable($dbCaPath))
+    ) {
+        throw new RuntimeException('Sertifikat CA TLS database wajib dikonfigurasi di production.');
+    }
+
+    $mailerScheme = strtolower((string) parse_url($mailerDsn, PHP_URL_SCHEME));
+    if (!in_array($mailerScheme, ['smtp', 'smtps'], true)) {
+        throw new RuntimeException('TA_MAILER_DSN harus menggunakan transport SMTP.');
+    }
 }

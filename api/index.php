@@ -148,11 +148,9 @@ try {
 
                 $from = trim((string) (getenv('TA_RESET_EMAIL_FROM') ?: ''));
                 if ($from !== '' && filter_var($from, FILTER_VALIDATE_EMAIL) && filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    $subject = 'Reset password Tournament Arena';
-                    $message = "Gunakan token berikut untuk reset password (berlaku 1 jam):\n\n{$token}\n";
-                    $headers = 'From: ' . $from . "\r\n" .
-                        'Content-Type: text/plain; charset=UTF-8';
-                    if (!mail($email, $subject, $message, $headers)) {
+                    try {
+                        send_reset_email($email, $from, $token);
+                    } catch (Throwable $e) {
                         $clear = $pdo->prepare('UPDATE admin SET reset_token = NULL, reset_expires = NULL WHERE id_admin = ?');
                         $clear->execute([$admin['id_admin']]);
                         error_log('Tournament Arena: reset password email delivery failed.');
@@ -663,4 +661,29 @@ function enforce_rate_limit(PDO $pdo, string $action, int $maxAttempts, int $win
         header('Retry-After: ' . $windowSeconds);
         json_error(429, 'Terlalu banyak percobaan. Silakan coba lagi nanti.');
     }
+}
+
+function send_reset_email(string $to, string $from, string $token): void
+{
+    $message = "Gunakan token berikut untuk reset password (berlaku 1 jam):\n\n{$token}\n";
+    if (!TA_IS_PRODUCTION) {
+        if (!mail($to, 'Reset password Tournament Arena', $message, 'From: ' . $from)) {
+            throw new RuntimeException('Pengiriman email reset gagal.');
+        }
+        return;
+    }
+
+    $autoload = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
+    if (!is_file($autoload)) {
+        throw new RuntimeException('Dependensi email belum terpasang.');
+    }
+    require_once $autoload;
+
+    $transport = Symfony\Component\Mailer\Transport::fromDsn((string) getenv('TA_MAILER_DSN'));
+    $email = (new Symfony\Component\Mime\Email())
+        ->from($from)
+        ->to($to)
+        ->subject('Reset password Tournament Arena')
+        ->text($message);
+    (new Symfony\Component\Mailer\Mailer($transport))->send($email);
 }

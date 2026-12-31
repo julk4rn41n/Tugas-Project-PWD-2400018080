@@ -18,6 +18,11 @@ function get_db(): PDO
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
     ];
+    $sslCaPath = get_db_ssl_ca_path();
+    if ($sslCaPath !== null) {
+        $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCaPath;
+        $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
+    }
 
     $dbNameSafe = preg_replace('/[^a-zA-Z0-9_]/', '', DB_NAME);
     $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', DB_HOST, DB_PORT, $dbNameSafe);
@@ -33,6 +38,35 @@ function get_db(): PDO
     }
 
     return $pdo;
+}
+
+function get_db_ssl_ca_path(): ?string
+{
+    $caPem = getenv('TA_DB_SSL_CA_PEM');
+    if (is_string($caPem) && trim($caPem) !== '') {
+        if (strpos($caPem, '-----BEGIN CERTIFICATE-----') === false) {
+            throw new RuntimeException('TA_DB_SSL_CA_PEM bukan sertifikat CA PEM yang valid.');
+        }
+
+        $caPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ta-mysql-ca-' . hash('sha256', $caPem) . '.pem';
+        if (!is_file($caPath) && file_put_contents($caPath, $caPem, LOCK_EX) === false) {
+            throw new RuntimeException('Sertifikat CA database tidak dapat ditulis ke direktori sementara.');
+        }
+        if (!is_readable($caPath)) {
+            throw new RuntimeException('Sertifikat CA database tidak dapat dibaca.');
+        }
+        return $caPath;
+    }
+
+    $caPath = getenv('TA_DB_SSL_CA');
+    if (is_string($caPath) && $caPath !== '' && is_readable($caPath)) {
+        return $caPath;
+    }
+
+    if (TA_IS_PRODUCTION) {
+        throw new RuntimeException('Konfigurasikan sertifikat CA TLS database melalui TA_DB_SSL_CA_PEM atau TA_DB_SSL_CA.');
+    }
+    return null;
 }
 
 function create_bootstrap_admin(PDO $pdo): void
