@@ -4,11 +4,28 @@ Tournament Arena adalah aplikasi web pengelola dan penyedia informasi turnamen s
 
 Aplikasi menggunakan frontend HTML/CSS/JavaScript, PHP REST API, dan MySQL/MariaDB.
 
+## Struktur source
+
+```text
+backend/
+  api/          PHP REST API, konfigurasi, helper JWT, dan koneksi database
+  database/     schema dan migrasi MySQL
+  postman/      collection pengujian M2
+  composer.json dan composer.lock
+frontend/
+  index.html
+  css/
+  js/
+uploads/         file lokal untuk development; production menggunakan object storage
+```
+
+Pengunjung adalah role `visitor` tanpa login dan hanya dapat membaca endpoint publik. Admin login dengan JWT role `admin` dan dapat menjalankan operasi tulis. Apache di root proyek mempertahankan URL `/` dan `/api/...` sambil meneruskan file ke folder source; `api/index.php` di root adalah entry point kompatibilitas yang memuat implementasi di `backend/api/`.
+
 ## Deploy aplikasi lengkap ke Vercel Container Beta
 
 Vercel menjalankan PHP melalui Container Runtime Beta. Repository ini memakai Dockerfile Apache/PHP sehingga frontend dan API berada pada origin yang sama. Database MySQL, object storage upload, serta layanan email tetap harus disediakan di luar container.
 
-1. Buat database MySQL terkelola yang menerima koneksi TLS dari Vercel. Jika provider membatasi IP masuk, pastikan paket/provider database mendukung koneksi dari Vercel (atau egress IP yang dapat diizinkan). Impor [database/schema.sql](database/schema.sql), unduh sertifikat CA TLS dari penyedia database, dan siapkan user database khusus.
+1. Buat database MySQL terkelola yang menerima koneksi TLS dari Vercel. Jika provider membatasi IP masuk, pastikan paket/provider database mendukung koneksi dari Vercel (atau egress IP yang dapat diizinkan). Impor [backend/database/schema.sql](backend/database/schema.sql), unduh sertifikat CA TLS dari penyedia database, dan siapkan user database khusus.
 2. Buat bucket object storage yang kompatibel S3, atur domain/URL publik read-only untuk gambar, lalu siapkan access key terbatas pada bucket tersebut.
 3. Siapkan akun SMTP yang mendukung TLS. Format `TA_MAILER_DSN` Symfony Mailer, misalnya `smtps://USER:PASS@smtp.example.com:465`; URL-encode karakter khusus pada user/password.
 4. Di Vercel, pilih **Create New → Project** dan impor repository `julk4rn41n/Tugas-Project-PWD-2400018080`. Pilih preset **Container** (Beta), root directory `./`, lalu deploy dari Dockerfile di root.
@@ -40,8 +57,8 @@ Container tidak menyimpan upload secara permanen; karena itu gambar disimpan ke 
 Jalankan di hosting/VPS yang menyediakan PHP 8+, ekstensi `pdo_mysql` dan `fileinfo`, MySQL/MariaDB, HTTPS, serta Apache `mod_rewrite`, `mod_headers`, dan `AllowOverride All` untuk aturan `.htaccess`. Atur batas PHP agar upload maksimal 3 MB (misalnya `upload_max_filesize=3M`, `post_max_size=4M`).
 
 1. Buat database dan akun MySQL khusus aplikasi. Beri akun tersebut akses hanya ke database Tournament Arena; jangan gunakan `root` dan jangan izinkan akses database dari internet.
-2. Untuk database baru, impor [database/schema.sql](database/schema.sql). Untuk database lama, pilih database aplikasi, buat backup, lalu jalankan [database/migrate_production.sql](database/migrate_production.sql). Database dan schema tidak dibuat otomatis saat production berjalan.
-3. Jalankan `composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader` dari root proyek untuk memasang dependency S3 dan SMTP.
+2. Untuk database baru, impor [backend/database/schema.sql](backend/database/schema.sql). Untuk database lama, pilih database aplikasi, buat backup, lalu jalankan [backend/database/migrate_production.sql](backend/database/migrate_production.sql). Database dan schema tidak dibuat otomatis saat production berjalan.
+3. Jalankan `composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader` dari folder `backend/` untuk memasang dependency S3 dan SMTP.
 4. Atur environment variables berikut di konfigurasi host/PHP-FPM (jangan simpan rahasia di repository atau file yang dapat diunduh):
 
    | Variable | Nilai |
@@ -71,3 +88,5 @@ Jalankan di hosting/VPS yang menyediakan PHP 8+, ekstensi `pdo_mysql` dan `filei
 ### Pengaturan database XAMPP lokal
 
 Secara default, environment `development` mempertahankan inisialisasi schema otomatis untuk penggunaan lokal XAMPP. Ini **bukan** konfigurasi yang aman untuk internet publik. Set `TA_ADMIN_USERNAME`, `TA_ADMIN_PASSWORD` (minimal 12 karakter), dan `TA_ADMIN_EMAIL` sebelum database kosong pertama kali diinisialisasi agar akun admin dibuat. Untuk production, ikuti seluruh langkah deployment di atas.
+
+Untuk pengujian M2, impor [backend/postman/TournamentArena_M2.postman_collection.json](backend/postman/TournamentArena_M2.postman_collection.json) ke Postman. Atur variabel `admin_username` dan `admin_password` menggunakan kredensial admin Anda; jangan simpan atau commit kredensial tersebut di collection.

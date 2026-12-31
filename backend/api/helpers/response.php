@@ -28,15 +28,104 @@ function read_json_input(): array
     return $decoded;
 }
 
+function input_string(array $input, string $key, int $maxLength, bool $required = true): string
+{
+    $value = $input[$key] ?? null;
+    if ($value === null && !$required) {
+        return '';
+    }
+    if (!is_string($value)) {
+        json_error(422, 'Field "' . $key . '" harus berupa teks.');
+    }
+
+    $value = trim($value);
+    if (($required && $value === '') || strlen($value) > $maxLength) {
+        json_error(422, 'Field "' . $key . '" wajib diisi dan maksimal ' . $maxLength . ' karakter.');
+    }
+
+    return $value;
+}
+
+function input_integer(
+    array $input,
+    string $key,
+    int $minimum,
+    int $maximum = PHP_INT_MAX,
+    ?int $default = null
+): int {
+    if (!array_key_exists($key, $input) && $default !== null) {
+        return $default;
+    }
+
+    $value = filter_var($input[$key] ?? null, FILTER_VALIDATE_INT);
+    if ($value === false || $value < $minimum || $value > $maximum) {
+        json_error(422, 'Field "' . $key . '" harus berupa bilangan bulat antara ' . $minimum . ' dan ' . $maximum . '.');
+    }
+
+    return (int) $value;
+}
+
+function input_score(array $input, string $key): ?int
+{
+    $value = $input[$key] ?? null;
+    if ($value === null || $value === '') {
+        return null;
+    }
+
+    return input_integer([$key => $value], $key, 0);
+}
+
+function input_datetime(array $input, string $key): string
+{
+    $value = str_replace('T', ' ', input_string($input, $key, 19));
+    if (strlen($value) === 16) {
+        $value .= ':00';
+    }
+
+    $date = DateTime::createFromFormat('!Y-m-d H:i:s', $value);
+    $errors = DateTime::getLastErrors();
+    if (
+        !$date
+        || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
+        || $date->format('Y-m-d H:i:s') !== $value
+    ) {
+        json_error(422, 'Field "' . $key . '" harus berupa tanggal dan waktu yang valid.');
+    }
+
+    return $value;
+}
+
+function require_resource_exists(PDO $pdo, string $resource, int $id): void
+{
+    $resources = [
+        'klub' => ['klub', 'id_klub'],
+        'pemain' => ['pemain', 'id_pemain'],
+        'pertandingan' => ['pertandingan', 'id_pertandingan'],
+        'klasemen' => ['klasemen', 'id_klasemen'],
+        'statistik-pemain' => ['statistik_pemain', 'id_statistik'],
+    ];
+
+    if (!isset($resources[$resource])) {
+        throw new LogicException('Resource tidak dikenal.');
+    }
+
+    [$table, $column] = $resources[$resource];
+    $stmt = $pdo->prepare("SELECT 1 FROM {$table} WHERE {$column} = ? LIMIT 1");
+    $stmt->execute([$id]);
+    if ($stmt->fetchColumn() === false) {
+        json_error(404, 'Data ' . $resource . ' tidak ditemukan.');
+    }
+}
+
 function handle_image_upload(array $file, string $type): string
 {
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-        throw new RuntimeException('Upload file gagal.');
+        json_error(422, 'Upload file gagal.');
     }
 
     $maxBytes = 3 * 1024 * 1024; // 3 MB
     if (($file['size'] ?? 0) > $maxBytes) {
-        throw new RuntimeException('Ukuran file maksimal 3 MB.');
+        json_error(422, 'Ukuran file maksimal 3 MB.');
     }
 
     $finfo = new finfo(FILEINFO_MIME_TYPE);
@@ -48,7 +137,7 @@ function handle_image_upload(array $file, string $type): string
         'image/gif' => 'gif',
     ];
     if (!isset($extMap[$mime])) {
-        throw new RuntimeException('Format gambar harus JPG, PNG, WEBP, atau GIF.');
+        json_error(422, 'Format gambar harus JPG, PNG, WEBP, atau GIF.');
     }
 
     $isLogo = $type === 'logo';

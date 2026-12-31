@@ -1,0 +1,36 @@
+# Tournament Arena Backend — M2
+
+PHP REST API menggunakan PDO/MySQL, JWT HS256, prepared statements, dan validasi sisi server.
+
+## Role dan akses
+
+| Role | Autentikasi | Izin |
+| --- | --- | --- |
+| `visitor` | Tanpa login/JWT | Membaca overview, klub, pemain, pertandingan, klasemen, dan statistik |
+| `admin` | Login menghasilkan JWT | Membaca data dan membuat, mengubah, atau menghapus data |
+
+Semua operasi tulis memeriksa JWT admin di server. Role yang ditampilkan di UI bukan pengganti pemeriksaan tersebut.
+
+## API utama
+
+- `GET /api/index.php?route=overview`
+- `GET /api/index.php?route=klub`
+- `GET /api/index.php?route=klub/{id}`
+- `POST /api/index.php?route=auth/login`
+- `GET /api/index.php?route=auth/me`
+- CRUD terlindungi JWT untuk `klub`, `pemain`, `pertandingan`, `klasemen`, dan `statistik-pemain`
+
+Respons menggunakan status HTTP sesuai hasil: 200/201 untuk berhasil, 400 untuk JSON rusak, 401 untuk autentikasi wajib/tidak valid, 403 untuk origin atau role yang tidak diizinkan, 404 untuk endpoint/data yang tidak ditemukan, 409 untuk konflik data, 422 untuk input yang tidak valid, serta 500 untuk kesalahan server.
+
+## Pengujian Postman
+
+Impor `postman/TournamentArena_M2.postman_collection.json`. Isi `admin_username` dan `admin_password` lewat variabel lokal Postman, lalu jalankan request sesuai urutannya. Collection menguji akses visitor, login admin/JWT, CRUD klub, dan respons 200/201/400/401/403/404/409/422. Request create/update/delete membuat dan menghapus klub uji sendiri; gunakan database pengujian, bukan database produksi.
+
+Request opsional paling akhir menguji status 500 saat database tidak tersedia. Jalankan hanya terhadap XAMPP atau lingkungan test terisolasi: hentikan MySQL, ubah `simulate_db_failure` menjadi `true`, jalankan request tersebut, lalu hidupkan MySQL kembali dan kembalikan variabel ke `false`. Jangan jalankan simulasi kegagalan ini pada production.
+
+## Database dan dependency
+
+- Skema baru: `database/schema.sql`
+- Migrasi database lama: `database/migrate_production.sql`
+- Jalankan Composer dari folder `backend/`.
+- Secret dan kredensial harus diberikan melalui environment, bukan dimasukkan ke source atau collection.

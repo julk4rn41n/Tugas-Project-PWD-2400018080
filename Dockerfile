@@ -14,10 +14,11 @@ RUN printf '%s\n' 'upload_max_filesize=4M' 'post_max_size=5M' \
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 WORKDIR /var/www/html
 
-COPY composer.json composer.lock /tmp/
+COPY backend/composer.json backend/composer.lock /tmp/
 RUN cd /tmp \
     && composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader \
-    && cp -a /tmp/vendor /var/www/html/vendor
+    && mkdir -p /var/www/html/backend \
+    && cp -a /tmp/vendor /var/www/html/backend/vendor
 
 COPY . /var/www/html
 

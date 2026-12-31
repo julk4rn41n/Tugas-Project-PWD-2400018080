@@ -22,8 +22,8 @@ define(
 define('JWT_TTL_SECONDS', 7200);
 
 // Lokasi penyimpanan file upload logo klub & foto pemain
-define('UPLOAD_DIR_LOGOS', dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'logos');
-define('UPLOAD_DIR_PLAYERS', dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'players');
+define('UPLOAD_DIR_LOGOS', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'logos');
+define('UPLOAD_DIR_PLAYERS', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'players');
 
 function get_jwt_secret(): string
 {

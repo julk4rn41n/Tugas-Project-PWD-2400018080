@@ -5,7 +5,7 @@ require_once dirname(__DIR__) . '/config/config.php';
 
 /**
  * Implementasi JWT (JSON Web Token) HS256 tanpa library eksternal.
- * Memuat id_admin, username, iat (waktu penerbitan), dan exp (waktu kedaluwarsa).
+ * Memuat id_admin, username, role, iat (waktu penerbitan), dan exp (waktu kedaluwarsa).
  */
 function base64url_encode(string $data): string
 {
@@ -127,6 +127,10 @@ function require_jwt_auth(): array
             json_error(401, 'Token tidak cocok dengan akun saat ini.');
         }
 
+        if (($claims['role'] ?? null) !== 'admin') {
+            json_error(401, 'Token admin tidak valid. Silakan login kembali.');
+        }
+
         return $claims;
     } catch (Throwable $e) {
         if (is_int($e->getCode()) && $e->getCode() >= 400 && $e->getCode() < 600) {
@@ -134,4 +138,23 @@ function require_jwt_auth(): array
         }
         json_error(401, $e->getMessage());
     }
+}
+
+function require_role(array $allowedRoles, bool $allowVisitor = false): array
+{
+    $authHeader = trim(get_authorization_header());
+    if ($authHeader === '') {
+        if ($allowVisitor && in_array('visitor', $allowedRoles, true)) {
+            return ['role' => 'visitor'];
+        }
+        json_error(401, 'Akses ditolak. Silakan login terlebih dahulu.');
+    }
+
+    $claims = require_jwt_auth();
+    $role = (string) ($claims['role'] ?? '');
+    if (!in_array($role, $allowedRoles, true)) {
+        json_error(403, 'Akses ditolak. Role tidak memiliki izin untuk tindakan ini.');
+    }
+
+    return $claims;
 }
