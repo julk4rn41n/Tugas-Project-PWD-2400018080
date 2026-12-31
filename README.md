@@ -1,6 +1,8 @@
-# Tournament Arena
+# Tugas-Project-PWD-2400018080
 
-Aplikasi informasi turnamen sepak bola dengan frontend HTML/CSS/JavaScript, PHP REST API, dan MySQL/MariaDB.
+Tournament Arena adalah aplikasi web pengelola dan penyedia informasi turnamen sepak bola, seperti daftar klub, pemain, klasemen, top skor, jadwal, hasil, serta bagan sistem gugur. Sistem ini menggunakan Single Admin untuk mengelola seluruh data, sedangkan pengunjung dapat melihat informasi lengkap tanpa login.
+
+Aplikasi menggunakan frontend HTML/CSS/JavaScript, PHP REST API, dan MySQL/MariaDB.
 
 ## Deployment production
 
