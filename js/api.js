@@ -1,0 +1,101 @@
+// =========================================================
+// Tournament Arena — Fetch API Client (PHP REST API + JWT)
+// =========================================================
+
+window.TournamentAPI = (function () {
+  const API_BASE = "api/index.php";
+
+  localStorage.removeItem("ta_jwt_token");
+  localStorage.removeItem("ta_admin_user");
+
+  function getToken() {
+    return sessionStorage.getItem("ta_jwt_token") || "";
+  }
+
+  function setToken(token, username) {
+    if (token) {
+      sessionStorage.setItem("ta_jwt_token", token);
+      sessionStorage.setItem("ta_admin_user", username || "admin");
+    } else {
+      sessionStorage.removeItem("ta_jwt_token");
+      sessionStorage.removeItem("ta_admin_user");
+    }
+  }
+
+  async function request(method, route, body = null, requireAuth = false) {
+    const headers = { "Content-Type": "application/json" };
+    const token = getToken();
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    } else if (requireAuth) {
+      throw Object.assign(new Error("Sesi JWT tidak ditemukan. Silakan login kembali."), { status: 401 });
+    }
+
+    const opts = { method, headers };
+    if (body !== null) {
+      opts.body = JSON.stringify(body);
+    }
+
+    const cleanRoute = route.replace(/^\//, "");
+    const res = await fetch(`${API_BASE}?route=${encodeURIComponent(cleanRoute)}`, opts);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || `HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  async function uploadImage(file, type) {
+    const token = getToken();
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("type", type);
+
+    const res = await fetch(`${API_BASE}?route=upload`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || `Upload gagal (${res.status})`);
+      err.status = res.status;
+      throw err;
+    }
+    return data.path;
+  }
+
+  return {
+    getToken,
+    setToken,
+    getUsername: () => sessionStorage.getItem("ta_admin_user") || "",
+    login: (username, password) => request("POST", "auth/login", { username, password }),
+    checkSession: () => request("GET", "auth/me", null, true),
+    getOverview: () => request("GET", "overview"),
+
+    createKlub: (payload) => request("POST", "klub", payload, true),
+    updateKlub: (id, payload) => request("PUT", `klub/${id}`, payload, true),
+    deleteKlub: (id) => request("DELETE", `klub/${id}`, null, true),
+
+    createPemain: (payload) => request("POST", "pemain", payload, true),
+    updatePemain: (id, payload) => request("PUT", `pemain/${id}`, payload, true),
+    deletePemain: (id) => request("DELETE", `pemain/${id}`, null, true),
+
+    createPertandingan: (payload) => request("POST", "pertandingan", payload, true),
+    updatePertandingan: (id, payload) => request("PUT", `pertandingan/${id}`, payload, true),
+    deletePertandingan: (id) => request("DELETE", `pertandingan/${id}`, null, true),
+
+    saveKlasemen: (payload, id = null) =>
+      id ? request("PUT", `klasemen/${id}`, payload, true) : request("POST", "klasemen", payload, true),
+    deleteKlasemen: (id) => request("DELETE", `klasemen/${id}`, null, true),
+    recalculateKlasemen: () => request("POST", "klasemen/recalculate", {}, true),
+
+    saveStatistikGol: (payload, id = null) =>
+      id ? request("PUT", `statistik-pemain/${id}`, payload, true) : request("POST", "statistik-pemain", payload, true),
+    deleteStatistikGol: (id) => request("DELETE", `statistik-pemain/${id}`, null, true),
+
+    uploadImage
+  };
+})();

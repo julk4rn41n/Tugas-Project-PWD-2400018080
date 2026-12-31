@@ -1,0 +1,5 @@
+/.env*
+/api/config/.jwt_secret
+/uploads/*
+!/uploads/.htaccess
+!/uploads/.gitkeep

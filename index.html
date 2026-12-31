@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tournament Arena — Sistem Informasi Turnamen Sepak Bola</title>
+  <meta name="description" content="Tournament Arena: Portal informasi turnamen sepak bola, daftar klub, profil pemain, klasemen, top skor, jadwal, hasil pertandingan, bagan sistem gugur, dan dashboard admin JWT." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Header & Navigasi -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#beranda" class="brand" aria-label="Tournament Arena Beranda">
+        <span class="brand-emblem" aria-hidden="true">TA</span>
+        <span class="brand-text">TOURNAMENT <strong>ARENA</strong></span>
+      </a>
+
+      <nav class="main-nav" id="mainNav" aria-label="Navigasi Pengunjung">
+        <a href="#beranda" class="nav-link active">Beranda</a>
+        <a href="#klub" class="nav-link">Daftar Klub</a>
+        <a href="#pemain" class="nav-link">Profil Pemain</a>
+        <a href="#klasemen" class="nav-link">Klasemen</a>
+        <a href="#top-skor" class="nav-link">Top Skor</a>
+        <a href="#jadwal" class="nav-link">Jadwal</a>
+        <a href="#hasil" class="nav-link">Hasil</a>
+        <a href="#bagan" class="nav-link">Bagan Gugur</a>
+      </nav>
+
+      <div class="header-actions">
+        <button class="btn btn-sm btn-accent" id="adminToggleBtn" type="button">Login Admin</button>
+        <button class="btn btn-sm btn-ghost hidden" id="adminLogoutBtn" type="button">Keluar</button>
+        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Buka menu navigasi" aria-expanded="false" type="button">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner Status API / Koneksi -->
+  <div class="status-banner hidden" id="connectionBanner" role="status"></div>
+
+  <!-- =========================================================
+       HALAMAN ADMINISTRATOR (JWT PROTECTED)
+       ========================================================= -->
+  <section class="admin-section hidden" id="adminSection" aria-label="Dashboard Pengelolaan Administrator">
+    <div class="container">
+      <div class="admin-header">
+        <div>
+          <span class="eyebrow">DASHBOARD ADMINISTRATOR • AUTENTIKASI JWT</span>
+          <h1 class="page-title">Pengelolaan Data Turnamen</h1>
+          <p class="muted-text">
+            Sesi aktif: <strong id="adminUsernameLabel">-</strong> • Token Bearer aktif &amp; divalidasi oleh PHP REST API.
+          </p>
+        </div>
+        <div class="admin-header-actions">
+          <button class="btn btn-outline btn-sm" id="backToVisitorBtn" type="button">Lihat Halaman Pengunjung</button>
+        </div>
+      </div>
+
+      <div class="admin-tabs" id="adminTabs" role="tablist">
+        <button class="tab-btn active" data-admin-tab="klub" type="button">1. Data Klub</button>
+        <button class="tab-btn" data-admin-tab="pemain" type="button">2. Data Pemain</button>
+        <button class="tab-btn" data-admin-tab="pertandingan" type="button">3. Jadwal &amp; Hasil</button>
+        <button class="tab-btn" data-admin-tab="klasemen" type="button">4. Klasemen</button>
+        <button class="tab-btn" data-admin-tab="statistik" type="button">5. Statistik Gol</button>
+      </div>
+
+      <div id="adminWorkspace"></div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       HALAMAN PENGUNJUNG (TANPA LOGIN)
+       ========================================================= -->
+  <main id="visitorSection">
+    <!-- 1. Beranda -->
+    <section class="hero-section" id="beranda">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="badge-pill">SISTEM INFORMASI TURNAMEN</span>
+          <h1 class="hero-title">Tournament Arena</h1>
+          <p class="hero-subtitle">
+            Pusat informasi turnamen sepak bola lengkap: daftar klub peserta, profil pemain, klasemen poin, top skor, jadwal, hasil pertandingan, hingga bagan sistem gugur menuju final.
+          </p>
+          <div class="hero-cta">
+            <a href="#jadwal" class="btn btn-accent">Lihat Jadwal</a>
+            <a href="#bagan" class="btn btn-outline">Bagan Sistem Gugur</a>
+          </div>
+        </div>
+
+        <div class="summary-grid" id="summaryCards">
+          <div class="summary-card">
+            <span>Klub Peserta</span>
+            <strong id="sumKlub">0</strong>
+          </div>
+          <div class="summary-card">
+            <span>Pemain Terdaftar</span>
+            <strong id="sumPemain">0</strong>
+          </div>
+          <div class="summary-card">
+            <span>Total Pertandingan</span>
+            <strong id="sumPertandingan">0</strong>
+          </div>
+          <div class="summary-card">
+            <span>Total Gol</span>
+            <strong id="sumGol">0</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Daftar Klub -->
+    <section class="section" id="klub">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">PESERTA TURNAMEN</span>
+            <h2 class="section-title">Daftar Klub</h2>
+          </div>
+          <span class="muted-text">Klik klub untuk memfilter profil pemain</span>
+        </div>
+        <div class="clubs-grid" id="clubsGrid"></div>
+      </div>
+    </section>
+
+    <!-- 3. Profil Pemain -->
+    <section class="section section-alt" id="pemain">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">SKUAD PESERTA</span>
+            <h2 class="section-title">Profil Pemain</h2>
+          </div>
+          <div class="filter-bar">
+            <select id="playerClubFilter" class="select-input" aria-label="Filter pemain berdasarkan klub">
+              <option value="">Semua Klub</option>
+            </select>
+            <select id="playerPosFilter" class="select-input" aria-label="Filter pemain berdasarkan posisi">
+              <option value="">Semua Posisi</option>
+              <option value="GK">GK (Kiper)</option>
+              <option value="DF">DF (Bek)</option>
+              <option value="MF">MF (Gelandang)</option>
+              <option value="FW">FW (Penyerang)</option>
+            </select>
+          </div>
+        </div>
+        <div class="players-grid" id="playersGrid"></div>
+      </div>
+    </section>
+
+    <!-- 4. Klasemen & 5. Top Skor -->
+    <section class="section" id="klasemen">
+      <div class="container two-col-grid">
+        <div>
+          <div class="section-head compact">
+            <div>
+              <span class="eyebrow">PEROLEHAN POIN</span>
+              <h2 class="section-title">Klasemen Turnamen</h2>
+            </div>
+          </div>
+          <div class="card table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th class="text-left">Klub</th>
+                  <th title="Main">M</th>
+                  <th title="Menang">Mng</th>
+                  <th title="Seri">S</th>
+                  <th title="Kalah">K</th>
+                  <th>Poin</th>
+                </tr>
+              </thead>
+              <tbody id="standingsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside id="top-skor">
+          <div class="section-head compact">
+            <div>
+              <span class="eyebrow">STATISTIK GOL</span>
+              <h2 class="section-title">Top Skor</h2>
+            </div>
+          </div>
+          <div class="card top-scorers-card" id="topScorersList"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 6. Jadwal Pertandingan & 7. Hasil Pertandingan -->
+    <section class="section section-alt" id="jadwal">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">AGENDA LAGA</span>
+            <h2 class="section-title">Jadwal Pertandingan</h2>
+          </div>
+          <span class="muted-text">Pertandingan yang akan berlangsung</span>
+        </div>
+        <div class="matches-grid" id="scheduleGrid"></div>
+
+        <div class="section-head" id="hasil" style="margin-top:48px;">
+          <div>
+            <span class="eyebrow">SKOR AKHIR</span>
+            <h2 class="section-title">Hasil Pertandingan</h2>
+          </div>
+          <span class="muted-text">Pertandingan yang telah selesai</span>
+        </div>
+        <div class="matches-grid" id="resultsGrid"></div>
+      </div>
+    </section>
+
+    <!-- 8. Bagan Sistem Gugur -->
+    <section class="section" id="bagan">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">FASE KNOCKOUT</span>
+            <h2 class="section-title">Bagan Sistem Gugur</h2>
+          </div>
+          <span class="muted-text">Alur pertandingan mulai babak awal hingga final</span>
+        </div>
+        <div class="bracket-scroll" id="knockoutBracket"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>Tournament Arena</strong> — HTML, CSS, JavaScript (Fetch API), PHP REST API, JWT &amp; MySQL.</span>
+      <span>Rancangan Sistem &amp; ERD • Julkarnain_2400018080_B</span>
+    </div>
+  </footer>
+
+  <!-- Modal Login Administrator (JWT) + Lupa Password -->
+  <div class="modal-backdrop hidden" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
+    <div class="modal-dialog">
+      <button class="modal-close" id="closeLoginModal" aria-label="Tutup form login" type="button">&times;</button>
+
+      <!-- VIEW 1: LOGIN -->
+      <div id="authLoginView">
+        <span class="badge-pill">AUTENTIKASI JWT</span>
+        <h2 id="loginModalTitle" class="modal-title">Login Administrator</h2>
+        <p class="muted-text" style="margin-bottom:16px;">
+          Masukkan username dan password administrator. Server PHP akan menerbitkan JWT (JSON Web Token) untuk akses CRUD REST API.
+        </p>
+        <form id="adminLoginForm" class="crud-form">
+          <div class="form-group">
+            <label for="loginUsername">Username</label>
+            <input type="text" id="loginUsername" placeholder="Masukkan username..." required autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label for="loginPassword">Password</label>
+            <input type="password" id="loginPassword" placeholder="Masukkan password..." required autocomplete="current-password" />
+          </div>
+          <p class="form-error" id="loginError" aria-live="polite"></p>
+          <button type="submit" class="btn btn-accent" id="loginSubmitBtn" style="width:100%;">Masuk &amp; Dapatkan JWT</button>
+          <div style="display:flex;justify-content:flex-end;align-items:center;margin-top:8px;">
+            <button type="button" id="showForgotBtn" class="btn-xs" style="background:none;border:none;color:var(--accent-bright);cursor:pointer;text-decoration:underline;">Lupa Password?</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- VIEW 2: LUPA PASSWORD (MINTA TOKEN) -->
+      <div id="authForgotView" class="hidden">
+        <span class="badge-pill">PEMULIHAN AKUN</span>
+        <h2 class="modal-title">Lupa Password</h2>
+        <p class="muted-text" style="margin-bottom:16px;">
+          Masukkan email admin yang terdaftar. Jika konfigurasi email aktif, token reset akan dikirim ke email.
+        </p>
+        <form id="forgotPasswordForm" class="crud-form">
+          <div class="form-group">
+            <label for="forgotEmail">Email Admin</label>
+            <input type="email" id="forgotEmail" placeholder="Masukkan email admin..." required />
+          </div>
+          <p class="form-error" id="forgotError" aria-live="polite"></p>
+          <button type="submit" class="btn btn-accent" id="forgotSubmitBtn" style="width:100%;">Kirim Permintaan Reset</button>
+          <button type="button" id="backToLoginFromForgot" class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px;">Kembali ke Login</button>
+        </form>
+      </div>
+
+      <!-- VIEW 3: RESET PASSWORD BARU -->
+      <div id="authResetView" class="hidden">
+        <span class="badge-pill">ATUR ULANG PASSWORD</span>
+        <h2 class="modal-title">Password Baru</h2>
+        <p class="muted-text" style="margin-bottom:12px;">
+          Jika email terdaftar, gunakan token yang dikirim ke email lalu buat password minimal 12 karakter.
+        </p>
+        <form id="resetPasswordForm" class="crud-form">
+          <div class="form-group">
+            <label for="resetTokenInput">Token Reset</label>
+            <input type="text" id="resetTokenInput" placeholder="Tempel token reset..." required />
+          </div>
+          <div class="form-group">
+            <label for="resetNewPassword">Password Baru</label>
+            <input type="password" id="resetNewPassword" placeholder="Minimal 12 karakter" minlength="12" required />
+          </div>
+          <p class="form-error" id="resetError" aria-live="polite"></p>
+          <button type="submit" class="btn btn-accent" id="resetSubmitBtn" style="width:100%;">Simpan Password Baru</button>
+          <button type="button" id="backToLoginFromReset" class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px;">Kembali ke Login</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
