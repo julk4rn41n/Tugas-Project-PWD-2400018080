@@ -217,6 +217,34 @@
     setTimeout(() => el.remove(), 3200);
   }
 
+  async function withSubmitLoading(form, label, action) {
+    if (form.dataset.submitting === "true") return;
+
+    const submitButton = form.querySelector('button[type="submit"]');
+    const originalContent = submitButton?.innerHTML;
+    form.dataset.submitting = "true";
+    form.setAttribute("aria-busy", "true");
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.setAttribute("aria-busy", "true");
+      submitButton.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${esc(label)}</span>`;
+    }
+
+    try {
+      await action();
+    } finally {
+      if (form.isConnected) {
+        delete form.dataset.submitting;
+        form.removeAttribute("aria-busy");
+      }
+      if (submitButton?.isConnected) {
+        submitButton.disabled = false;
+        submitButton.removeAttribute("aria-busy");
+        submitButton.innerHTML = originalContent;
+      }
+    }
+  }
+
   function renderLogo(logoPath, name, small = false) {
     const cls = small ? "club-logo-sm" : "club-logo";
     if (logoPath) {
@@ -1046,25 +1074,27 @@
     if (lineupsForm) {
       lineupsForm.addEventListener("submit", async (event) => {
         event.preventDefault();
-        const teams = Array.from(lineupsForm.querySelectorAll("[data-lineup-team]")).map((teamElement) => ({
-          id_klub: Number(teamElement.dataset.lineupTeam),
-          formasi: teamElement.querySelector("[data-lineup-formation]").value.trim(),
-          pemain: Array.from(teamElement.querySelectorAll("[data-lineup-player]"))
-            .map((playerElement) => ({
-              id_pemain: Number(playerElement.dataset.lineupPlayer),
-              peran: playerElement.querySelector("[data-lineup-role]").value,
-              posisi_lapangan: playerElement.querySelector("[data-lineup-position]").value,
-              urutan: Number(playerElement.querySelector("[data-lineup-order]").value)
-            }))
-            .filter((player) => player.peran)
-        }));
-        try {
-          const response = await API.saveMatchLineups(detail.match.id_pertandingan, { teams });
-          renderMatchDetail(response.detail);
-          showToast("Formasi dan susunan pemain disimpan.");
-        } catch (err) {
-          handleApiError(err);
-        }
+        await withSubmitLoading(lineupsForm, "Menyimpan susunan...", async () => {
+          const teams = Array.from(lineupsForm.querySelectorAll("[data-lineup-team]")).map((teamElement) => ({
+            id_klub: Number(teamElement.dataset.lineupTeam),
+            formasi: teamElement.querySelector("[data-lineup-formation]").value.trim(),
+            pemain: Array.from(teamElement.querySelectorAll("[data-lineup-player]"))
+              .map((playerElement) => ({
+                id_pemain: Number(playerElement.dataset.lineupPlayer),
+                peran: playerElement.querySelector("[data-lineup-role]").value,
+                posisi_lapangan: playerElement.querySelector("[data-lineup-position]").value,
+                urutan: Number(playerElement.querySelector("[data-lineup-order]").value)
+              }))
+              .filter((player) => player.peran)
+          }));
+          try {
+            const response = await API.saveMatchLineups(detail.match.id_pertandingan, { teams });
+            renderMatchDetail(response.detail);
+            showToast("Formasi dan susunan pemain disimpan.");
+          } catch (err) {
+            handleApiError(err);
+          }
+        });
       });
     }
 
@@ -1075,28 +1105,30 @@
       eventForm.elements.jenis_event.addEventListener("change", () => populateMatchEventPlayers(detail));
       eventForm.addEventListener("submit", async (event) => {
         event.preventDefault();
-        const formData = new FormData(eventForm);
-        const player2 = String(formData.get("id_pemain_kedua") || "");
-        const payload = {
-          id_klub: Number(formData.get("id_klub")),
-          jenis_event: String(formData.get("jenis_event")),
-          menit: Number(formData.get("menit")),
-          id_pemain: Number(formData.get("id_pemain")),
-          id_pemain_kedua: player2 ? Number(player2) : null,
-          catatan: String(formData.get("catatan") || "").trim()
-        };
-        try {
-          const response = await API.createMatchEvent(detail.match.id_pertandingan, payload);
-          state.data = response.overview;
-          renderPlayers();
-          renderTopScorers();
-          renderMatchDetail(response.detail);
-          renderMatches();
-          renderKnockoutBracket();
-          showToast("Event pertandingan dicatat.");
-        } catch (err) {
-          handleApiError(err);
-        }
+        await withSubmitLoading(eventForm, "Mencatat event...", async () => {
+          const formData = new FormData(eventForm);
+          const player2 = String(formData.get("id_pemain_kedua") || "");
+          const payload = {
+            id_klub: Number(formData.get("id_klub")),
+            jenis_event: String(formData.get("jenis_event")),
+            menit: Number(formData.get("menit")),
+            id_pemain: Number(formData.get("id_pemain")),
+            id_pemain_kedua: player2 ? Number(player2) : null,
+            catatan: String(formData.get("catatan") || "").trim()
+          };
+          try {
+            const response = await API.createMatchEvent(detail.match.id_pertandingan, payload);
+            state.data = response.overview;
+            renderPlayers();
+            renderTopScorers();
+            renderMatchDetail(response.detail);
+            renderMatches();
+            renderKnockoutBracket();
+            showToast("Event pertandingan dicatat.");
+          } catch (err) {
+            handleApiError(err);
+          }
+        });
       });
     }
 
@@ -1492,23 +1524,26 @@
       }
     });
 
-    document.getElementById("formKlub").addEventListener("submit", async (e) => {
+    const form = document.getElementById("formKlub");
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const fd = new FormData(e.target);
-      const payload = {
-        nama_klub: String(fd.get("nama_klub")).trim(),
-        negara: String(fd.get("negara")).trim(),
-        logo: String(fd.get("logo") || "").trim()
-      };
-      try {
-        const res = editId ? await API.updateKlub(editId, payload) : await API.createKlub(payload);
-        state.data = res.overview;
-        state.editing.klub = null;
-        showToast(editId ? "Klub diperbarui!" : "Klub ditambahkan!");
-        renderAdminWorkspace();
-      } catch (err) {
-        handleApiError(err);
-      }
+      await withSubmitLoading(form, "Menyimpan klub...", async () => {
+        const fd = new FormData(form);
+        const payload = {
+          nama_klub: String(fd.get("nama_klub")).trim(),
+          negara: String(fd.get("negara")).trim(),
+          logo: String(fd.get("logo") || "").trim()
+        };
+        try {
+          const res = editId ? await API.updateKlub(editId, payload) : await API.createKlub(payload);
+          state.data = res.overview;
+          state.editing.klub = null;
+          showToast(editId ? "Klub diperbarui!" : "Klub ditambahkan!");
+          renderAdminWorkspace();
+        } catch (err) {
+          handleApiError(err);
+        }
+      });
     });
 
     const cancel = document.getElementById("cancelKlubEdit");
@@ -1602,25 +1637,28 @@
       }
     });
 
-    document.getElementById("formPemain").addEventListener("submit", async (e) => {
+    const form = document.getElementById("formPemain");
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const fd = new FormData(e.target);
-      const payload = {
-        id_klub: Number(fd.get("id_klub")),
-        nama_pemain: String(fd.get("nama_pemain")).trim(),
-        posisi: String(fd.get("posisi")).trim(),
-        nomor_punggung: Number(fd.get("nomor_punggung")),
-        foto: String(fd.get("foto") || "").trim()
-      };
-      try {
-        const res = editId ? await API.updatePemain(editId, payload) : await API.createPemain(payload);
-        state.data = res.overview;
-        state.editing.pemain = null;
-        showToast(editId ? "Pemain diperbarui!" : "Pemain ditambahkan!");
-        renderAdminWorkspace();
-      } catch (err) {
-        handleApiError(err);
-      }
+      await withSubmitLoading(form, "Menyimpan pemain...", async () => {
+        const fd = new FormData(form);
+        const payload = {
+          id_klub: Number(fd.get("id_klub")),
+          nama_pemain: String(fd.get("nama_pemain")).trim(),
+          posisi: String(fd.get("posisi")).trim(),
+          nomor_punggung: Number(fd.get("nomor_punggung")),
+          foto: String(fd.get("foto") || "").trim()
+        };
+        try {
+          const res = editId ? await API.updatePemain(editId, payload) : await API.createPemain(payload);
+          state.data = res.overview;
+          state.editing.pemain = null;
+          showToast(editId ? "Pemain diperbarui!" : "Pemain ditambahkan!");
+          renderAdminWorkspace();
+        } catch (err) {
+          handleApiError(err);
+        }
+      });
     });
 
     const cancel = document.getElementById("cancelPemainEdit");
@@ -1707,33 +1745,36 @@
       </div>
     `;
 
-    document.getElementById("formPertandingan").addEventListener("submit", async (e) => {
+    const form = document.getElementById("formPertandingan");
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const fd = new FormData(e.target);
-      const sh = String(fd.get("skor_home") || "").trim();
-      const sa = String(fd.get("skor_away") || "").trim();
-      const sph = String(fd.get("skor_penalti_home") || "").trim();
-      const spa = String(fd.get("skor_penalti_away") || "").trim();
-      const payload = {
-        id_klub_home: Number(fd.get("id_klub_home")),
-        id_klub_away: Number(fd.get("id_klub_away")),
-        skor_home: sh === "" ? null : Number(sh),
-        skor_away: sa === "" ? null : Number(sa),
-        status_pertandingan: String(fd.get("status_pertandingan") || "scheduled"),
-        skor_penalti_home: sph === "" ? null : Number(sph),
-        skor_penalti_away: spa === "" ? null : Number(spa),
-        tanggal: String(fd.get("tanggal")).trim(),
-        babak: String(fd.get("babak")).trim()
-      };
-      try {
-        const res = editId ? await API.updatePertandingan(editId, payload) : await API.createPertandingan(payload);
-        state.data = res.overview;
-        state.editing.pertandingan = null;
-        showToast(editId ? "Pertandingan diperbarui!" : "Pertandingan ditambahkan!");
-        renderAdminWorkspace();
-      } catch (err) {
-        handleApiError(err);
-      }
+      await withSubmitLoading(form, "Menyimpan pertandingan...", async () => {
+        const fd = new FormData(form);
+        const sh = String(fd.get("skor_home") || "").trim();
+        const sa = String(fd.get("skor_away") || "").trim();
+        const sph = String(fd.get("skor_penalti_home") || "").trim();
+        const spa = String(fd.get("skor_penalti_away") || "").trim();
+        const payload = {
+          id_klub_home: Number(fd.get("id_klub_home")),
+          id_klub_away: Number(fd.get("id_klub_away")),
+          skor_home: sh === "" ? null : Number(sh),
+          skor_away: sa === "" ? null : Number(sa),
+          status_pertandingan: String(fd.get("status_pertandingan") || "scheduled"),
+          skor_penalti_home: sph === "" ? null : Number(sph),
+          skor_penalti_away: spa === "" ? null : Number(spa),
+          tanggal: String(fd.get("tanggal")).trim(),
+          babak: String(fd.get("babak")).trim()
+        };
+        try {
+          const res = editId ? await API.updatePertandingan(editId, payload) : await API.createPertandingan(payload);
+          state.data = res.overview;
+          state.editing.pertandingan = null;
+          showToast(editId ? "Pertandingan diperbarui!" : "Pertandingan ditambahkan!");
+          renderAdminWorkspace();
+        } catch (err) {
+          handleApiError(err);
+        }
+      });
     });
 
     const cancel = document.getElementById("cancelMatchEdit");
@@ -1803,26 +1844,29 @@
       }
     });
 
-    document.getElementById("formKlasemen").addEventListener("submit", async (e) => {
+    const form = document.getElementById("formKlasemen");
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const fd = new FormData(e.target);
-      const payload = {
-        id_klub: Number(fd.get("id_klub")),
-        main: Number(fd.get("main")),
-        menang: Number(fd.get("menang")),
-        seri: Number(fd.get("seri")),
-        kalah: Number(fd.get("kalah")),
-        poin: Number(fd.get("poin"))
-      };
-      try {
-        const res = await API.saveKlasemen(payload, editId);
-        state.data = res.overview;
-        state.editing.klasemen = null;
-        showToast("Klasemen disimpan!");
-        renderAdminWorkspace();
-      } catch (err) {
-        handleApiError(err);
-      }
+      await withSubmitLoading(form, "Menyimpan klasemen...", async () => {
+        const fd = new FormData(form);
+        const payload = {
+          id_klub: Number(fd.get("id_klub")),
+          main: Number(fd.get("main")),
+          menang: Number(fd.get("menang")),
+          seri: Number(fd.get("seri")),
+          kalah: Number(fd.get("kalah")),
+          poin: Number(fd.get("poin"))
+        };
+        try {
+          const res = await API.saveKlasemen(payload, editId);
+          state.data = res.overview;
+          state.editing.klasemen = null;
+          showToast("Klasemen disimpan!");
+          renderAdminWorkspace();
+        } catch (err) {
+          handleApiError(err);
+        }
+      });
     });
 
     const cancel = document.getElementById("cancelKlasemenEdit");
@@ -1893,23 +1937,26 @@
       </div>
     `;
 
-    document.getElementById("formStatistik").addEventListener("submit", async (e) => {
+    const form = document.getElementById("formStatistik");
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const fd = new FormData(e.target);
-      const payload = {
-        id_pemain: Number(fd.get("id_pemain")),
-        jumlah_gol: Number(fd.get("jumlah_gol")),
-        jumlah_assist: Number(fd.get("jumlah_assist"))
-      };
-      try {
-        const res = await API.saveStatistikGol(payload, editId);
-        state.data = res.overview;
-        state.editing.statistik = null;
-        showToast("Statistik gol diperbarui!");
-        renderAdminWorkspace();
-      } catch (err) {
-        handleApiError(err);
-      }
+      await withSubmitLoading(form, "Menyimpan statistik...", async () => {
+        const fd = new FormData(form);
+        const payload = {
+          id_pemain: Number(fd.get("id_pemain")),
+          jumlah_gol: Number(fd.get("jumlah_gol")),
+          jumlah_assist: Number(fd.get("jumlah_assist"))
+        };
+        try {
+          const res = await API.saveStatistikGol(payload, editId);
+          state.data = res.overview;
+          state.editing.statistik = null;
+          showToast("Statistik gol diperbarui!");
+          renderAdminWorkspace();
+        } catch (err) {
+          handleApiError(err);
+        }
+      });
     });
 
     const cancel = document.getElementById("cancelStatEdit");
