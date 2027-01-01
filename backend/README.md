@@ -11,6 +11,8 @@ PHP REST API menggunakan PDO/MySQL, JWT HS256, prepared statements, dan validasi
 
 Semua operasi tulis memeriksa JWT admin di server. Role yang ditampilkan di UI bukan pengganti pemeriksaan tersebut.
 
+Login dibatasi maksimal 10 percobaan per 15 menit untuk setiap IP dan identitas username. Identitas username disimpan sebagai HMAC, bukan teks biasa. Jika batas tercapai, API mengembalikan HTTP 429 sampai jendela percobaan berakhir.
+
 ## API utama
 
 - `GET /api/index.php?route=overview`

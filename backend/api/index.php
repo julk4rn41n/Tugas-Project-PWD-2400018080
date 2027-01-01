@@ -88,6 +88,9 @@ try {
                 json_error(422, 'Username dan password wajib diisi.');
             }
 
+            $accountKey = hash_hmac('sha256', strtolower($username), get_jwt_secret());
+            enforce_rate_limit($pdo, 'login-account', 10, 900, $accountKey);
+
             $stmt = $pdo->prepare('SELECT id_admin, username, password FROM admin WHERE username = ? LIMIT 1');
             $stmt->execute([$username]);
             $admin = $stmt->fetch();
@@ -685,15 +688,15 @@ function ensure_unique_club_name(PDO $pdo, string $name, string $country, ?int $
     }
 }
 
-function rate_limit_key(string $action): string
+function rate_limit_key(string $action, ?string $subject = null): string
 {
-    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-    return hash('sha256', $action . '|' . $ip);
+    $identity = $subject ?? (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    return hash('sha256', $action . '|' . $identity);
 }
 
-function enforce_rate_limit(PDO $pdo, string $action, int $maxAttempts, int $windowSeconds): void
+function enforce_rate_limit(PDO $pdo, string $action, int $maxAttempts, int $windowSeconds, ?string $subject = null): void
 {
-    $key = rate_limit_key($action);
+    $key = rate_limit_key($action, $subject);
     $nowSql = date('Y-m-d H:i:s');
     $cutoffSql = date('Y-m-d H:i:s', time() - $windowSeconds);
     $prune = $pdo->prepare('DELETE FROM auth_rate_limits WHERE window_started < ?');
