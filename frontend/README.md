@@ -6,6 +6,9 @@ Frontend menggunakan HTML, CSS, dan JavaScript modern dengan Fetch API. Data dip
 
 - Fetch data overview melalui PHP REST API.
 - Tampilan pertandingan Berlangsung (LIVE) dan hasil adu penalti; data pertandingan diperbarui otomatis tiap 15 detik saat tab aktif.
+- Klik kartu pertandingan untuk melihat skor, timer kick-off, gol/penalti, kartu, cedera, formasi, susunan, pergantian, dan timeline event.
+- Admin dapat mengelola formasi/susunan pemain dan mencatat atau menghapus event; klik pemain pada susunan untuk melihat profil, foto, nomor punggung, gol, dan assist.
+- Klik kartu tim untuk melihat posisi klasemen aktif beserta poin, jadwal mendatang, dan area riwayat posisi kejuaraan (menunggu data historis dari admin).
 - Indikator loading pada ringkasan, klub, pemain, klasemen, jadwal, dan bagan.
 - Pesan error API beserta tombol `Coba Lagi`.
 - Pesan error API tetap memberi arahan yang berguna; fallback tidak menampilkan teks status HTTP mentah.
@@ -55,6 +58,9 @@ Library animasi lokal di `js/vendor/`: GSAP 3.13.0, Motion 12.23.24, dan Lenis 1
 10. Saat login admin, pilih gambar logo/foto dan pastikan indikator progres upload tampil hingga selesai.
 11. Gulir halaman untuk memastikan tab navigasi mobile mengikuti bagian aktif dan kartu mendapat efek sorot.
 12. Klik logo klub/foto pemain untuk membuka pratinjau, lalu klik area gelap atau tekan Escape untuk menutupnya.
+13. Klik kartu pertandingan untuk membuka detail; saat login sebagai admin, simpan susunan dan catat gol, penalti berhasil/gagal, kartu, cedera, atau pergantian. Pastikan skor dan statistik gol/assist mengikuti event serta timer live bertambah sejak status diubah menjadi Berlangsung.
+14. Klik foto/nama pemain pada susunan pertandingan dan pastikan profil, nomor punggung, total gol, dan assist tampil.
+15. Klik kartu tim dan pastikan peringkat serta poinnya sama dengan klasemen, jadwal mendatang hanya berisi pertandingan tim tersebut, dan riwayat kejuaraan menampilkan pesan kosong sampai data historis tersedia.
 
 ## Aksesibilitas UI
 

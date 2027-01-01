@@ -9,6 +9,8 @@
     loading: true,
     error: "",
     liveRefreshInFlight: false,
+    matchDetailRequest: 0,
+    matchDetail: null,
     data: {
       summary: { total_klub: 0, total_pemain: 0, total_pertandingan: 0, total_gol: 0 },
       klub: [],
@@ -66,6 +68,15 @@
     imageLightbox: document.getElementById("imageLightbox"),
     imageLightboxContent: document.getElementById("imageLightboxContent"),
     closeImageLightbox: document.getElementById("closeImageLightbox"),
+    matchDetailModal: document.getElementById("matchDetailModal"),
+    matchDetailContent: document.getElementById("matchDetailContent"),
+    closeMatchDetail: document.getElementById("closeMatchDetail"),
+    clubDetailModal: document.getElementById("clubDetailModal"),
+    clubDetailContent: document.getElementById("clubDetailContent"),
+    closeClubDetail: document.getElementById("closeClubDetail"),
+    playerProfileModal: document.getElementById("playerProfileModal"),
+    playerProfileContent: document.getElementById("playerProfileContent"),
+    closePlayerProfile: document.getElementById("closePlayerProfile"),
     adminLoginForm: document.getElementById("adminLoginForm"),
     loginUsername: document.getElementById("loginUsername"),
     loginPassword: document.getElementById("loginPassword"),
@@ -230,6 +241,26 @@
     });
   }
 
+  function getMatchElapsedMinutes(match) {
+    if (!match?.kickoff_at) return 0;
+    const value = String(match.kickoff_at).trim().replace(" ", "T");
+    const timestamp = Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : `${value}Z`);
+    if (!Number.isFinite(timestamp)) return 0;
+    return Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+  }
+
+  function updateMatchClocks() {
+    document.querySelectorAll("[data-match-clock]").forEach((clock) => {
+      const kickoffAt = clock.dataset.kickoff;
+      if (!kickoffAt) {
+        clock.textContent = "0′";
+        return;
+      }
+      const minute = getMatchElapsedMinutes({ kickoff_at: kickoffAt });
+      clock.textContent = `${minute}′`;
+    });
+  }
+
   function handleApiError(err) {
     if (err.status === 401) {
       API.setToken("", "");
@@ -289,6 +320,23 @@
       else {
         renderMatches();
         renderKnockoutBracket();
+      }
+      updateMatchClocks();
+      if (
+        state.matchDetail
+        && !state.adminViewOpen
+        && els.matchDetailModal && !els.matchDetailModal.classList.contains("hidden")
+        && els.playerProfileModal.classList.contains("hidden")
+      ) {
+        const matchId = state.matchDetail.match.id_pertandingan;
+        const detail = await API.getMatchDetail(matchId);
+        if (
+          state.matchDetail
+          && Number(state.matchDetail.match.id_pertandingan) === Number(matchId)
+          && !els.matchDetailModal.classList.contains("hidden")
+        ) {
+          renderMatchDetail(detail);
+        }
       }
     } catch (_err) {
       els.connectionBanner.textContent = "Skor belum berhasil diperbarui. Data terakhir tetap ditampilkan.";
@@ -353,16 +401,81 @@
     els.clubsGrid.innerHTML = clubs
       .map(
         (c) => `
-      <div class="club-card motion-reveal spotlight-card ${String(state.selectedClubFilter) === String(c.id_klub) ? "active" : ""}" data-filter-club="${c.id_klub}">
+      <button type="button" class="club-card motion-reveal spotlight-card ${String(state.selectedClubFilter) === String(c.id_klub) ? "active" : ""}" data-club-detail="${esc(c.id_klub)}" aria-label="Lihat detail tim ${esc(c.nama_klub)}">
         ${renderLogo(c.logo, c.nama_klub)}
         <div>
           <strong>${esc(c.nama_klub)}</strong>
           <div class="muted-text">${esc(c.negara)}</div>
         </div>
-      </div>
+        <span class="club-card-hint">Lihat detail tim</span>
+      </button>
     `
       )
       .join("");
+  }
+
+  function renderClubDetail(club) {
+    const standings = state.data.klasemen || [];
+    const standingIndex = standings.findIndex((row) => Number(row.id_klub) === Number(club.id_klub));
+    const standing = standingIndex >= 0 ? standings[standingIndex] : null;
+    const upcoming = (state.data.pertandingan || []).filter((match) =>
+      getMatchStatus(match) === "scheduled"
+      && [match.id_klub_home, match.id_klub_away].some((id) => Number(id) === Number(club.id_klub))
+    );
+    const historyMarkup = `<p class="muted-text">Belum ada riwayat posisi kejuaraan. Data historis dapat ditampilkan setelah tersedia dari pengelolaan admin.</p>`;
+
+    els.clubDetailContent.innerHTML = `
+      <div class="match-detail-heading">
+        <div>
+          <span class="badge-stage">${esc(club.negara || "Tim turnamen")}</span>
+          <h2 id="clubDetailTitle" class="modal-title">${esc(club.nama_klub)}</h2>
+        </div>
+      </div>
+      <section class="match-detail-section">
+        <h3>Posisi klasemen saat ini</h3>
+        ${standing
+          ? `<div class="club-standing-summary">
+              <strong class="club-standing-rank">#${standingIndex + 1}</strong>
+              <div><strong>${Number(standing.poin) || 0} poin</strong>
+                <span class="muted-text">${Number(standing.main) || 0} dimainkan · ${Number(standing.menang) || 0} menang · ${Number(standing.seri) || 0} seri · ${Number(standing.kalah) || 0} kalah</span>
+              </div>
+            </div>`
+          : `<p class="muted-text">Data klasemen tim ini belum tersedia.</p>`}
+      </section>
+      <section class="match-detail-section">
+        <h3>Jadwal yang akan datang</h3>
+        ${upcoming.length
+          ? `<ul class="club-upcoming-list">${upcoming.map((match) => `
+              <li>
+                <span>${esc(formatDateTime(match.tanggal))}</span>
+                <strong>${esc(match.nama_home)} vs ${esc(match.nama_away)}</strong>
+                <small>${esc(match.babak)}</small>
+              </li>`).join("")}</ul>`
+          : `<p class="muted-text">Belum ada jadwal pertandingan mendatang untuk tim ini.</p>`}
+      </section>
+      <section class="match-detail-section">
+        <h3>Riwayat posisi kejuaraan</h3>
+        ${historyMarkup}
+      </section>
+      <button type="button" class="btn btn-outline btn-sm" data-filter-club="${esc(club.id_klub)}">Lihat pemain tim</button>
+    `;
+  }
+
+  function openClubDetail(clubId, trigger = document.activeElement) {
+    const club = (state.data.klub || []).find((item) => Number(item.id_klub) === Number(clubId));
+    if (!club) return;
+    clubDetailTrigger = trigger;
+    renderClubDetail(club);
+    els.clubDetailModal.classList.remove("hidden");
+    document.body.classList.add("match-dialog-open");
+    els.closeClubDetail.focus();
+  }
+
+  function closeClubDetail() {
+    els.clubDetailModal.classList.add("hidden");
+    document.body.classList.remove("match-dialog-open");
+    if (clubDetailTrigger?.isConnected) clubDetailTrigger.focus();
+    clubDetailTrigger = null;
   }
 
   // 3. Profil Pemain
@@ -401,6 +514,7 @@
             <span class="tag">${esc(p.posisi)}</span>
             <span class="tag">#${esc(p.nomor_punggung)}</span>
             <span class="tag tag-goal">${p.jumlah_gol} Gol</span>
+            <span class="tag">${p.jumlah_assist || 0} Assist</span>
           </div>
         </div>
       </article>
@@ -456,6 +570,7 @@
           <div>
             <strong>${esc(r.nama_pemain)}</strong>
             <div class="muted-text" style="font-size:0.76rem;">${esc(r.nama_klub)} • ${esc(r.posisi)} #${r.nomor_punggung}</div>
+            <div class="muted-text" style="font-size:0.72rem;">${Number(r.jumlah_assist) || 0} assist</div>
           </div>
         </div>
         <div class="scorer-goals">
@@ -525,12 +640,18 @@
             : ""}
         </div>`
       : "";
+    const liveClock = status === "live"
+      ? `<span class="match-clock" data-match-clock data-kickoff="${esc(m.kickoff_at || "")}">${getMatchElapsedMinutes(m)}′</span>`
+      : "";
     return `
-      <article class="match-card motion-reveal spotlight-card">
+      <article class="match-card match-card-clickable motion-reveal spotlight-card"
+        data-match-detail="${esc(m.id_pertandingan)}" tabindex="0" role="button"
+        aria-label="Buka detail pertandingan ${esc(m.nama_home)} melawan ${esc(m.nama_away)}">
         <div class="match-top">
           <span class="badge-stage">${esc(m.babak)}</span>
           <span class="match-status match-status-${status}">${esc(getMatchStatusLabel(status))}</span>
         </div>
+        ${liveClock}
         <span class="match-date">${esc(formatDateTime(m.tanggal))}</span>
         <div class="match-row ${homeWin ? "winner" : ""}">
           <div class="team-inline">
@@ -547,8 +668,487 @@
           <span class="match-score">${hasScore ? m.skor_away : "-"}</span>
         </div>
         ${penaltyResult}
+        <span class="match-detail-hint">Klik untuk melihat detail pertandingan</span>
       </article>
     `;
+  }
+
+  function renderMatchPlayerButton(player, statusText = "") {
+    if (!player) return "";
+    const initials = String(player.nama_pemain || "P")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((word) => word[0].toUpperCase())
+      .join("");
+    const photo = player.foto
+      ? `<img src="${esc(API.getAssetUrl(player.foto))}" alt="" class="match-player-photo" />`
+      : `<span class="match-player-photo match-player-initials">${esc(initials)}</span>`;
+    return `
+      <button type="button" class="match-player-button" data-match-player="${esc(player.id_pemain)}"
+        aria-label="Lihat profil ${esc(player.nama_pemain)}">
+        ${photo}
+        <span class="match-player-copy">
+          <strong>${esc(player.nama_pemain)}</strong>
+          <small>#${esc(player.nomor_punggung ?? "-")} · ${esc(player.posisi_lapangan || player.posisi || "-")}</small>
+          ${statusText ? `<small class="match-player-status">${esc(statusText)}</small>` : ""}
+        </span>
+      </button>
+    `;
+  }
+
+  function getMatchPlayerStatus(playerId, events) {
+    let yellowCards = 0;
+    let redCard = false;
+    let injured = false;
+    events.forEach((event) => {
+      if (Number(event.id_pemain) !== Number(playerId)) return;
+      if (event.jenis_event === "yellow_card") yellowCards++;
+      if (event.jenis_event === "red_card") redCard = true;
+      if (event.jenis_event === "injury") injured = true;
+      if (event.jenis_event === "injury_return") injured = false;
+    });
+    return [
+      yellowCards ? `${yellowCards} kartu kuning` : "",
+      redCard ? "Kartu merah" : "",
+      injured ? "Cedera" : ""
+    ].filter(Boolean).join(" · ");
+  }
+
+  function getActiveMatchPlayers(team, events) {
+    const active = new Set((team.pemain || [])
+      .filter((player) => player.peran === "starter")
+      .map((player) => Number(player.id_pemain)));
+    events.forEach((event) => {
+      if (Number(event.id_klub) !== Number(team.id_klub)) return;
+      if (event.jenis_event === "red_card") {
+        active.delete(Number(event.id_pemain));
+      } else if (event.jenis_event === "substitution") {
+        active.delete(Number(event.id_pemain));
+        if (event.id_pemain_kedua !== null) active.add(Number(event.id_pemain_kedua));
+      }
+    });
+    return active;
+  }
+
+  function renderMatchTeamLineup(team, events) {
+    const players = team.pemain || [];
+    const activeIds = getActiveMatchPlayers(team, events);
+    const activePlayers = players.filter((player) => activeIds.has(Number(player.id_pemain)));
+    const positionOrder = ["GK", "DF", "MF", "FW"];
+    const positionGroups = positionOrder.map((position) => {
+      const groupPlayers = activePlayers.filter((player) => player.posisi_lapangan === position);
+      if (!groupPlayers.length) return "";
+      return `
+        <div class="match-pitch-line">
+          <span class="match-pitch-position">${position}</span>
+          <div class="match-pitch-players">
+            ${groupPlayers.map((player) => renderMatchPlayerButton(
+              player,
+              getMatchPlayerStatus(player.id_pemain, events)
+            )).join("")}
+          </div>
+        </div>
+      `;
+    }).join("");
+    const substitutes = players.filter((player) =>
+      player.peran === "substitute" && !activeIds.has(Number(player.id_pemain))
+    );
+    const hadLineup = players.length > 0;
+    return `
+      <section class="match-team-detail">
+        <div class="match-team-heading">
+          ${renderLogo(team.logo, team.nama_klub, true)}
+          <div><h3>${esc(team.nama_klub)}</h3><span>Formasi ${esc(team.formasi)}</span></div>
+        </div>
+        <div class="match-pitch">
+          ${positionGroups || `<p class="muted-text">${hadLineup ? "Susunan inti belum diatur." : "Susunan pemain belum tersedia."}</p>`}
+        </div>
+        ${substitutes.length ? `
+          <div class="match-bench">
+            <h4>Cadangan</h4>
+            ${substitutes.map((player) => renderMatchPlayerButton(
+              player,
+              getMatchPlayerStatus(player.id_pemain, events)
+            )).join("")}
+          </div>` : ""}
+      </section>
+    `;
+  }
+
+  function getMatchEventLabel(event) {
+    const player = esc(event.nama_pemain || "Pemain");
+    const second = esc(event.nama_pemain_kedua || "Pemain");
+    switch (event.jenis_event) {
+      case "goal": return `Gol ${player}${event.nama_pemain_kedua ? ` · Assist ${second}` : ""}`;
+      case "penalty_goal": return `Gol penalti masuk · ${player}`;
+      case "penalty_miss": return `Penalti tidak masuk · ${player}`;
+      case "shootout_goal": return `Adu penalti masuk · ${player}`;
+      case "shootout_miss": return `Adu penalti tidak masuk · ${player}`;
+      case "yellow_card": return `Kartu kuning · ${player}`;
+      case "red_card": return `Kartu merah · ${player}`;
+      case "injury": return `Cedera · ${player}`;
+      case "injury_return": return `Kembali bermain · ${player}`;
+      case "substitution": return `${player} keluar · ${second} masuk`;
+      default: return player;
+    }
+  }
+
+  function renderMatchEvent(event, isAdmin) {
+    const eventClasses = {
+      goal: "event-goal",
+      penalty_goal: "event-goal",
+      shootout_goal: "event-goal",
+      yellow_card: "event-yellow",
+      red_card: "event-red",
+      injury: "event-injury"
+    };
+    return `
+      <li class="match-event-row ${eventClasses[event.jenis_event] || ""}">
+        <span class="match-event-minute">${Number(event.menit)}′</span>
+        <div class="match-event-main">
+          <strong>${esc(getMatchEventLabel(event))}</strong>
+          <span>${esc(event.nama_klub)}</span>
+          ${event.catatan ? `<small>${esc(event.catatan)}</small>` : ""}
+        </div>
+        ${isAdmin ? `<button type="button" class="btn-xs del" data-delete-match-event="${esc(event.id_event)}">Hapus</button>` : ""}
+      </li>
+    `;
+  }
+
+  function renderMatchLineupEditor(detail) {
+    const teams = detail.teams || [];
+    const players = state.data.pemain || [];
+    return `
+      <form id="matchLineupsForm" class="match-admin-form">
+        <h3>Formasi &amp; susunan pemain</h3>
+        <p class="muted-text">Pilih pemain inti dan cadangan untuk tiap klub. Foto pemain dapat diklik pada susunan pertandingan untuk membuka profil.</p>
+        <div class="match-lineup-edit-grid">
+          ${teams.map((team) => {
+            const saved = new Map((team.pemain || []).map((player) => [String(player.id_pemain), player]));
+            const clubPlayers = players.filter((player) => Number(player.id_klub) === Number(team.id_klub));
+            return `
+              <section class="match-lineup-edit-team" data-lineup-team="${esc(team.id_klub)}">
+                <div class="form-group">
+                  <label>Formasi ${esc(team.nama_klub)}</label>
+                  <input type="text" maxlength="20" name="formasi" data-lineup-formation value="${esc(team.formasi || "4-4-2")}" required />
+                </div>
+                ${clubPlayers.length ? clubPlayers.map((player, index) => {
+                  const row = saved.get(String(player.id_pemain));
+                  return `
+                    <div class="lineup-admin-player" data-lineup-player="${esc(player.id_pemain)}">
+                      <span>${esc(player.nama_pemain)} <small>#${esc(player.nomor_punggung)}</small></span>
+                      <select aria-label="Peran ${esc(player.nama_pemain)}" data-lineup-role>
+                        <option value="" ${!row ? "selected" : ""}>Tidak dipilih</option>
+                        <option value="starter" ${row?.peran === "starter" ? "selected" : ""}>Pemain inti</option>
+                        <option value="substitute" ${row?.peran === "substitute" ? "selected" : ""}>Cadangan</option>
+                      </select>
+                      <select aria-label="Posisi ${esc(player.nama_pemain)}" data-lineup-position>
+                        ${["GK", "DF", "MF", "FW"].map((position) => `<option value="${position}" ${(row?.posisi_lapangan || player.posisi) === position ? "selected" : ""}>${position}</option>`).join("")}
+                      </select>
+                      <input type="hidden" data-lineup-order value="${row?.urutan ?? index}" />
+                    </div>
+                  `;
+                }).join("") : `<p class="muted-text">Belum ada pemain terdaftar pada klub ini.</p>`}
+              </section>
+            `;
+          }).join("")}
+        </div>
+        <button type="submit" class="btn btn-accent btn-sm">Simpan formasi &amp; susunan</button>
+      </form>
+    `;
+  }
+
+  function renderMatchEventEditor(detail) {
+    const match = detail.match;
+    const options = (detail.teams || []).map((team) =>
+      `<option value="${esc(team.id_klub)}">${esc(team.nama_klub)}</option>`
+    ).join("");
+    if (getMatchStatus(match) === "scheduled") {
+      return `<p class="muted-text">Ubah status pertandingan menjadi Berlangsung sebelum mencatat event. Timer kick-off dimulai otomatis saat disimpan.</p>`;
+    }
+    return `
+      <form id="matchEventForm" class="match-admin-form">
+        <h3>Catat event pertandingan</h3>
+        <div class="form-row-2">
+          <div class="form-group"><label for="matchEventType">Jenis event</label>
+            <select id="matchEventType" name="jenis_event" required>
+              <option value="goal">Gol</option>
+              <option value="penalty_goal">Penalti pertandingan masuk</option>
+              <option value="penalty_miss">Penalti pertandingan tidak masuk</option>
+              <option value="shootout_goal">Adu penalti masuk</option>
+              <option value="shootout_miss">Adu penalti tidak masuk</option>
+              <option value="yellow_card">Kartu kuning</option>
+              <option value="red_card">Kartu merah</option>
+              <option value="injury">Cedera</option>
+              <option value="injury_return">Kembali bermain setelah cedera</option>
+              <option value="substitution">Pergantian pemain</option>
+            </select>
+          </div>
+          <div class="form-group"><label for="matchEventTeam">Klub</label>
+            <select id="matchEventTeam" name="id_klub" required>${options}</select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group"><label id="matchEventPlayerLabel" for="matchEventPlayer">Pemain</label>
+            <select id="matchEventPlayer" name="id_pemain" required></select>
+          </div>
+          <div class="form-group"><label id="matchEventSecondLabel" for="matchEventSecond">Assist (opsional)</label>
+            <select id="matchEventSecond" name="id_pemain_kedua"></select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group"><label for="matchEventMinute">Menit</label>
+            <input id="matchEventMinute" name="menit" type="number" min="0" max="200" value="${getMatchElapsedMinutes(match)}" required />
+          </div>
+          <div class="form-group"><label for="matchEventNote">Catatan (opsional)</label>
+            <input id="matchEventNote" name="catatan" maxlength="255" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-accent btn-sm">Simpan event</button>
+      </form>
+    `;
+  }
+
+  function renderMatchDetail(detail) {
+    state.matchDetail = detail;
+    const match = detail.match;
+    const events = detail.events || [];
+    const teams = detail.teams || [];
+    const homeTeam = teams.find((team) => Number(team.id_klub) === Number(match.id_klub_home));
+    const awayTeam = teams.find((team) => Number(team.id_klub) === Number(match.id_klub_away));
+    const hasScore = match.skor_home !== null && match.skor_away !== null;
+    const hasPenalty = match.skor_penalti_home !== null && match.skor_penalti_away !== null;
+    const injuries = new Map();
+    events.forEach((event) => {
+      if (event.jenis_event === "injury") injuries.set(Number(event.id_pemain), event);
+      if (event.jenis_event === "injury_return") injuries.delete(Number(event.id_pemain));
+    });
+    const cards = events.filter((event) => ["yellow_card", "red_card"].includes(event.jenis_event));
+    const isAdmin = isLoggedIn();
+    const liveClock = getMatchStatus(match) === "live"
+      ? `<span class="match-clock match-detail-clock" data-match-clock data-kickoff="${esc(match.kickoff_at || "")}">${getMatchElapsedMinutes(match)}′</span>`
+      : "";
+    els.matchDetailContent.innerHTML = `
+      <div class="match-detail-heading">
+        <div><span class="badge-stage">${esc(match.babak)}</span><h2 id="matchDetailTitle" class="modal-title">${esc(match.nama_home)} vs ${esc(match.nama_away)}</h2></div>
+        <span class="match-status match-status-${getMatchStatus(match)}">${esc(getMatchStatusLabel(getMatchStatus(match)))}</span>
+      </div>
+      <div class="match-detail-scoreboard">
+        <div class="match-detail-team-score">${renderLogo(match.logo_home, match.nama_home, true)}<strong>${hasScore ? Number(match.skor_home) : "-"}</strong></div>
+        <span class="match-detail-separator">—</span>
+        <div class="match-detail-team-score"><strong>${hasScore ? Number(match.skor_away) : "-"}</strong>${renderLogo(match.logo_away, match.nama_away, true)}</div>
+        ${liveClock}
+        ${hasPenalty ? `<div class="match-detail-penalty">Adu penalti ${Number(match.skor_penalti_home)} - ${Number(match.skor_penalti_away)}</div>` : ""}
+      </div>
+      <p class="muted-text">${esc(formatDateTime(match.tanggal))}</p>
+      <div class="match-detail-summary">
+        <div><strong>${cards.length}</strong><span>Kartu</span></div>
+        <div><strong>${injuries.size}</strong><span>Pemain cedera</span></div>
+        <div><strong>${events.filter((event) => ["goal", "penalty_goal", "shootout_goal"].includes(event.jenis_event)).length}</strong><span>Gol / penalti masuk</span></div>
+      </div>
+      <section class="match-detail-section">
+        <h3>Formasi &amp; pemain di lapangan</h3>
+        <div class="match-lineups">${homeTeam ? renderMatchTeamLineup(homeTeam, events) : ""}${awayTeam ? renderMatchTeamLineup(awayTeam, events) : ""}</div>
+      </section>
+      ${injuries.size ? `
+        <section class="match-detail-section">
+          <h3>Status cedera</h3>
+          <div class="match-injury-list">${Array.from(injuries.values()).map((event) => `
+            <div class="match-injury-item">${renderMatchPlayerButton(event, "Cedera")}</div>
+          `).join("")}</div>
+        </section>` : ""}
+      <section class="match-detail-section">
+        <h3>Timeline pertandingan</h3>
+        ${events.length
+          ? `<ol class="match-event-timeline">${events.map((event) => renderMatchEvent(event, isAdmin)).join("")}</ol>`
+          : `<p class="empty-box">Belum ada event yang dicatat.</p>`}
+      </section>
+      ${isAdmin ? `
+        <section class="match-detail-section match-admin-detail">
+          ${renderMatchLineupEditor(detail)}
+          ${renderMatchEventEditor(detail)}
+        </section>` : ""}
+    `;
+    bindMatchDetailForms(detail);
+    updateMatchClocks();
+  }
+
+  function populateMatchEventPlayers(detail) {
+    const form = document.getElementById("matchEventForm");
+    if (!form) return;
+    const teamSelect = form.elements.id_klub;
+    const team = (detail.teams || []).find((item) => Number(item.id_klub) === Number(teamSelect.value));
+    const roster = (state.data.pemain || []).filter((player) => Number(player.id_klub) === Number(teamSelect.value));
+    const type = form.elements.jenis_event.value;
+    const firstLabel = document.getElementById("matchEventPlayerLabel");
+    const secondLabel = document.getElementById("matchEventSecondLabel");
+    const secondSelect = form.elements.id_pemain_kedua;
+    if (type === "substitution") {
+      firstLabel.textContent = "Pemain yang keluar";
+      secondLabel.textContent = "Pemain pengganti yang masuk";
+      secondSelect.required = true;
+    } else if (type === "goal") {
+      firstLabel.textContent = "Pencetak gol";
+      secondLabel.textContent = "Assist (opsional)";
+      secondSelect.required = false;
+    } else {
+      firstLabel.textContent = "Pemain";
+      secondLabel.textContent = "Tidak digunakan";
+      secondSelect.required = false;
+    }
+    const playerOptions = roster.map((player) =>
+      `<option value="${esc(player.id_pemain)}">#${esc(player.nomor_punggung)} · ${esc(player.nama_pemain)}</option>`
+    ).join("");
+    form.elements.id_pemain.innerHTML = `<option value="">-- Pilih pemain --</option>${playerOptions}`;
+    secondSelect.innerHTML = `<option value="">-- Pilih pemain --</option>${playerOptions}`;
+    secondSelect.disabled = !["goal", "substitution"].includes(type);
+    if (team && !roster.length) {
+      form.elements.id_pemain.innerHTML = `<option value="">Belum ada pemain pada klub ini</option>`;
+    }
+  }
+
+  function bindMatchDetailForms(detail) {
+    const lineupsForm = document.getElementById("matchLineupsForm");
+    if (lineupsForm) {
+      lineupsForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const teams = Array.from(lineupsForm.querySelectorAll("[data-lineup-team]")).map((teamElement) => ({
+          id_klub: Number(teamElement.dataset.lineupTeam),
+          formasi: teamElement.querySelector("[data-lineup-formation]").value.trim(),
+          pemain: Array.from(teamElement.querySelectorAll("[data-lineup-player]"))
+            .map((playerElement) => ({
+              id_pemain: Number(playerElement.dataset.lineupPlayer),
+              peran: playerElement.querySelector("[data-lineup-role]").value,
+              posisi_lapangan: playerElement.querySelector("[data-lineup-position]").value,
+              urutan: Number(playerElement.querySelector("[data-lineup-order]").value)
+            }))
+            .filter((player) => player.peran)
+        }));
+        try {
+          const response = await API.saveMatchLineups(detail.match.id_pertandingan, { teams });
+          renderMatchDetail(response.detail);
+          showToast("Formasi dan susunan pemain disimpan.");
+        } catch (err) {
+          handleApiError(err);
+        }
+      });
+    }
+
+    const eventForm = document.getElementById("matchEventForm");
+    if (eventForm) {
+      populateMatchEventPlayers(detail);
+      eventForm.elements.id_klub.addEventListener("change", () => populateMatchEventPlayers(detail));
+      eventForm.elements.jenis_event.addEventListener("change", () => populateMatchEventPlayers(detail));
+      eventForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const formData = new FormData(eventForm);
+        const player2 = String(formData.get("id_pemain_kedua") || "");
+        const payload = {
+          id_klub: Number(formData.get("id_klub")),
+          jenis_event: String(formData.get("jenis_event")),
+          menit: Number(formData.get("menit")),
+          id_pemain: Number(formData.get("id_pemain")),
+          id_pemain_kedua: player2 ? Number(player2) : null,
+          catatan: String(formData.get("catatan") || "").trim()
+        };
+        try {
+          const response = await API.createMatchEvent(detail.match.id_pertandingan, payload);
+          state.data = response.overview;
+          renderPlayers();
+          renderTopScorers();
+          animateCounter(els.sumGol, state.data.summary.total_gol);
+          renderMatchDetail(response.detail);
+          renderMatches();
+          renderKnockoutBracket();
+          showToast("Event pertandingan dicatat.");
+        } catch (err) {
+          handleApiError(err);
+        }
+      });
+    }
+
+    els.matchDetailContent.querySelectorAll("[data-delete-match-event]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        if (!confirm("Hapus event ini dan koreksi skor/statistik terkait?")) return;
+        try {
+          const response = await API.deleteMatchEvent(button.dataset.deleteMatchEvent);
+          state.data = response.overview;
+          renderPlayers();
+          renderTopScorers();
+          animateCounter(els.sumGol, state.data.summary.total_gol);
+          renderMatchDetail(response.detail);
+          renderMatches();
+          renderKnockoutBracket();
+          showToast("Event pertandingan dihapus.");
+        } catch (err) {
+          handleApiError(err);
+        }
+      });
+    });
+  }
+
+  async function openMatchDetail(matchId, trigger = document.activeElement) {
+    const requestId = ++state.matchDetailRequest;
+    matchDetailTrigger = trigger;
+    els.matchDetailContent.innerHTML = `<p class="muted-text">Memuat detail pertandingan...</p>`;
+    els.matchDetailModal.classList.remove("hidden");
+    document.body.classList.add("match-dialog-open");
+    els.closeMatchDetail.focus();
+    try {
+      const detail = await API.getMatchDetail(matchId);
+      if (requestId !== state.matchDetailRequest) return;
+      renderMatchDetail(detail);
+    } catch (err) {
+      if (requestId !== state.matchDetailRequest) return;
+      els.matchDetailContent.innerHTML = `<p class="form-error" role="alert">Detail pertandingan gagal dimuat: ${esc(err.message)}</p>`;
+    }
+  }
+
+  function closeMatchDetail() {
+    const matchId = state.matchDetail?.match?.id_pertandingan;
+    state.matchDetailRequest++;
+    els.playerProfileModal.classList.add("hidden");
+    els.matchDetailModal.classList.add("hidden");
+    document.body.classList.remove("match-dialog-open");
+    state.matchDetail = null;
+    if (state.adminViewOpen && state.adminTab === "pertandingan") {
+      renderAdminWorkspace();
+      const matchButton = els.adminWorkspace.querySelector(`[data-match-detail="${matchId}"]`);
+      if (matchButton) matchButton.focus();
+    } else if (matchDetailTrigger?.isConnected) {
+      matchDetailTrigger.focus();
+    }
+    matchDetailTrigger = null;
+  }
+
+  function openMatchPlayerProfile(playerId, trigger = document.activeElement) {
+    const player = (state.data.pemain || []).find((item) => Number(item.id_pemain) === Number(playerId));
+    if (!player) {
+      showToast("Profil pemain tidak tersedia.");
+      return;
+    }
+    const photo = player.foto
+      ? `<img class="player-profile-photo" src="${esc(API.getAssetUrl(player.foto))}" alt="${esc(player.nama_pemain)}" />`
+      : `<div class="player-profile-photo player-profile-initials">${esc(String(player.nama_pemain).split(/\s+/).slice(0, 2).map((word) => word[0]).join(""))}</div>`;
+    els.playerProfileContent.innerHTML = `
+      ${photo}
+      <h2 id="playerProfileTitle" class="modal-title">${esc(player.nama_pemain)}</h2>
+      <p class="muted-text">${esc(player.nama_klub)} · ${esc(player.posisi)} · #${esc(player.nomor_punggung)}</p>
+      <div class="player-profile-stats">
+        <div><strong>${Number(player.jumlah_gol) || 0}</strong><span>Gol</span></div>
+        <div><strong>${Number(player.jumlah_assist) || 0}</strong><span>Assist</span></div>
+      </div>
+    `;
+    playerProfileTrigger = trigger;
+    els.playerProfileModal.classList.remove("hidden");
+    els.closePlayerProfile.focus();
+  }
+
+  function closeMatchPlayerProfile() {
+    els.playerProfileModal.classList.add("hidden");
+    if (playerProfileTrigger?.isConnected) playerProfileTrigger.focus();
+    playerProfileTrigger = null;
   }
 
   // 8. Bagan Sistem Gugur (Knockout Bracket berdasarkan kolom babak)
@@ -682,6 +1282,9 @@
   }
 
   let imageLightboxTrigger = null;
+  let matchDetailTrigger = null;
+  let clubDetailTrigger = null;
+  let playerProfileTrigger = null;
 
   function openImageLightbox(image) {
     imageLightboxTrigger = image;
@@ -998,6 +1601,8 @@
     const editId = state.editing.pertandingan;
     const item = editId ? state.data.pertandingan.find((m) => String(m.id_pertandingan) === String(editId)) : null;
     const dtVal = item?.tanggal ? String(item.tanggal).replace(" ", "T").slice(0, 16) : "";
+    const scoreLocked = Number(item?.event_score_count) > 0;
+    const shootoutLocked = Number(item?.event_shootout_count) > 0;
 
     els.adminWorkspace.innerHTML = `
       <div class="admin-grid">
@@ -1009,8 +1614,8 @@
               <div class="form-group"><label>Klub Tandang (Away)</label><select name="id_klub_away" required>${clubOptionsHtml(item?.id_klub_away || "")}</select></div>
             </div>
             <div class="form-row-2">
-              <div class="form-group"><label>Skor Home (isi 0 jika belum mencetak gol)</label><input type="number" name="skor_home" min="0" value="${item?.skor_home ?? ""}" placeholder="Kosong" /></div>
-              <div class="form-group"><label>Skor Away (isi 0 jika belum mencetak gol)</label><input type="number" name="skor_away" min="0" value="${item?.skor_away ?? ""}" placeholder="Kosong" /></div>
+              <div class="form-group"><label>Skor Home ${scoreLocked ? "(dari event gol)" : "(isi 0 jika belum mencetak gol)"}</label><input type="number" name="skor_home" min="0" value="${item?.skor_home ?? ""}" placeholder="Kosong" ${scoreLocked ? "readonly" : ""} /></div>
+              <div class="form-group"><label>Skor Away ${scoreLocked ? "(dari event gol)" : "(isi 0 jika belum mencetak gol)"}</label><input type="number" name="skor_away" min="0" value="${item?.skor_away ?? ""}" placeholder="Kosong" ${scoreLocked ? "readonly" : ""} /></div>
             </div>
             <div class="form-group">
               <label>Status Pertandingan</label>
@@ -1021,10 +1626,11 @@
               </select>
             </div>
             <div class="form-row-2">
-              <div class="form-group"><label>Skor penalti Home</label><input type="number" name="skor_penalti_home" min="0" value="${item?.skor_penalti_home ?? ""}" placeholder="Opsional" /></div>
-              <div class="form-group"><label>Skor penalti Away</label><input type="number" name="skor_penalti_away" min="0" value="${item?.skor_penalti_away ?? ""}" placeholder="Opsional" /></div>
+              <div class="form-group"><label>Skor penalti Home</label><input type="number" name="skor_penalti_home" min="0" value="${item?.skor_penalti_home ?? ""}" placeholder="Opsional" ${shootoutLocked ? "readonly" : ""} /></div>
+              <div class="form-group"><label>Skor penalti Away</label><input type="number" name="skor_penalti_away" min="0" value="${item?.skor_penalti_away ?? ""}" placeholder="Opsional" ${shootoutLocked ? "readonly" : ""} /></div>
             </div>
-            <p class="muted-text">Skor penalti hanya diisi saat skor reguler imbang. Tandai pertandingan sebagai Selesai setelah hasil akhir ditetapkan.</p>
+            <p class="muted-text">Skor adu penalti hanya diisi saat skor reguler imbang. Setelah event gol/tendangan dicatat, skor terkait diperbarui otomatis dari detail pertandingan.</p>
+            ${item ? `<button type="button" class="btn btn-outline btn-sm" data-match-detail="${item.id_pertandingan}">Kelola detail, susunan &amp; event pertandingan</button>` : ""}
             <div class="form-group">
               <label>Tanggal &amp; Waktu Pertandingan</label>
               <input type="datetime-local" name="tanggal" value="${esc(dtVal)}" required />
@@ -1060,7 +1666,7 @@
                     <td><span class="match-status match-status-${getMatchStatus(m)}">${esc(getMatchStatusLabel(getMatchStatus(m)))}</span></td>
                     <td><span class="badge-stage">${esc(m.babak)}</span></td>
                     <td>${esc(formatDateTime(m.tanggal))}</td>
-                    <td><div class="row-actions"><button class="btn-xs" data-edit-match="${m.id_pertandingan}">Edit</button><button class="btn-xs del" data-del-match="${m.id_pertandingan}">Hapus</button></div></td>
+                    <td><div class="row-actions"><button class="btn-xs" data-match-detail="${m.id_pertandingan}">Detail</button><button class="btn-xs" data-edit-match="${m.id_pertandingan}">Edit</button><button class="btn-xs del" data-del-match="${m.id_pertandingan}">Hapus</button></div></td>
                   </tr>
                 `).join("") : `<tr><td colspan="6" style="padding:24px;color:var(--text-muted);">Belum ada jadwal atau hasil pertandingan.</td></tr>`}
               </tbody>
@@ -1202,7 +1808,7 @@
     els.adminWorkspace.innerHTML = `
       <div class="admin-grid">
         <div class="admin-card">
-          <h3>${item ? "Edit Jumlah Gol Pemain" : "Atur Statistik Gol Pemain"}</h3>
+          <h3>${item ? "Edit Statistik Pemain" : "Atur Statistik Pemain"}</h3>
           <form id="formStatistik" class="crud-form">
             <div class="form-group">
               <label>Pemain</label>
@@ -1215,8 +1821,12 @@
               <label>Jumlah Gol</label>
               <input type="number" name="jumlah_gol" min="0" value="${item?.jumlah_gol ?? ""}" placeholder="0" required />
             </div>
+            <div class="form-group">
+              <label>Jumlah Assist</label>
+              <input type="number" name="jumlah_assist" min="0" value="${item?.jumlah_assist ?? ""}" placeholder="0" required />
+            </div>
             <div style="display:flex;gap:8px;">
-              <button type="submit" class="btn btn-accent btn-sm" style="flex:1;">Simpan Statistik Gol</button>
+              <button type="submit" class="btn btn-accent btn-sm" style="flex:1;">Simpan Statistik</button>
               ${item ? `<button type="button" class="btn btn-ghost btn-sm" id="cancelStatEdit">Batal</button>` : ""}
             </div>
           </form>
@@ -1226,7 +1836,7 @@
           <h3>Statistik Gol &amp; Top Skor (${stats.length})</h3>
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>#</th><th class="text-left">Pemain</th><th class="text-left">Klub</th><th>Gol</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>#</th><th class="text-left">Pemain</th><th class="text-left">Klub</th><th>Gol</th><th>Assist</th><th>Aksi</th></tr></thead>
               <tbody>
                 ${stats.length ? stats.map((s, idx) => `
                   <tr>
@@ -1234,15 +1844,17 @@
                     <td class="text-left"><strong>${esc(s.nama_pemain)}</strong></td>
                     <td class="text-left">${esc(s.nama_klub)}</td>
                     <td><strong style="color:var(--accent-bright);">${s.jumlah_gol}</strong></td>
+                    <td>${Number(s.jumlah_assist) || 0}</td>
                     <td>
                       <div class="row-actions">
                         <button class="btn-xs" data-inc-gol="${s.id_statistik}" data-cur-gol="${s.jumlah_gol}">+1 Gol</button>
+                        <button class="btn-xs" data-inc-assist="${s.id_statistik}" data-cur-assist="${s.jumlah_assist || 0}">+1 Assist</button>
                         <button class="btn-xs" data-edit-stat="${s.id_statistik}">Edit</button>
                         <button class="btn-xs del" data-del-stat="${s.id_statistik}">Hapus</button>
                       </div>
                     </td>
                   </tr>
-                `).join("") : `<tr><td colspan="5" style="padding:24px;color:var(--text-muted);">Belum ada statistik pemain.</td></tr>`}
+                `).join("") : `<tr><td colspan="6" style="padding:24px;color:var(--text-muted);">Belum ada statistik pemain.</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -1253,7 +1865,11 @@
     document.getElementById("formStatistik").addEventListener("submit", async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const payload = { id_pemain: Number(fd.get("id_pemain")), jumlah_gol: Number(fd.get("jumlah_gol")) };
+      const payload = {
+        id_pemain: Number(fd.get("id_pemain")),
+        jumlah_gol: Number(fd.get("jumlah_gol")),
+        jumlah_assist: Number(fd.get("jumlah_assist"))
+      };
       try {
         const res = await API.saveStatistikGol(payload, editId);
         state.data = res.overview;
@@ -1351,6 +1967,80 @@
       if (event.target === els.imageLightbox) closeImageLightbox();
     });
 
+    els.closeMatchDetail.addEventListener("click", closeMatchDetail);
+    els.matchDetailModal.addEventListener("click", (event) => {
+      if (event.target === els.matchDetailModal) closeMatchDetail();
+    });
+    els.closeClubDetail.addEventListener("click", closeClubDetail);
+    els.clubDetailModal.addEventListener("click", (event) => {
+      if (event.target === els.clubDetailModal) closeClubDetail();
+      const filterButton = event.target.closest("[data-filter-club]");
+      if (!filterButton) return;
+      state.selectedClubFilter = String(filterButton.dataset.filterClub);
+      renderClubs();
+      els.playerClubFilter.value = state.selectedClubFilter;
+      renderPlayers();
+      closeClubDetail();
+      document.getElementById("pemain").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    els.closePlayerProfile.addEventListener("click", closeMatchPlayerProfile);
+    els.playerProfileModal.addEventListener("click", (event) => {
+      if (event.target === els.playerProfileModal) closeMatchPlayerProfile();
+    });
+    const trapDialogFocus = (event, modal, close) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(modal.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+      )).filter((element) => !element.classList.contains("hidden") && element.offsetParent !== null);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    els.matchDetailModal.addEventListener("keydown", (event) => {
+      trapDialogFocus(event, els.matchDetailModal, closeMatchDetail);
+    });
+    els.clubDetailModal.addEventListener("keydown", (event) => {
+      trapDialogFocus(event, els.clubDetailModal, closeClubDetail);
+    });
+    els.playerProfileModal.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      trapDialogFocus(event, els.playerProfileModal, closeMatchPlayerProfile);
+    });
+    document.addEventListener("click", (event) => {
+      const playerButton = event.target.closest?.("[data-match-player]");
+      if (playerButton) {
+        event.preventDefault();
+        event.stopPropagation();
+        openMatchPlayerProfile(playerButton.dataset.matchPlayer, playerButton);
+        return;
+      }
+      const matchCard = event.target.closest?.("[data-match-detail]");
+      if (matchCard && !state.adminViewOpen) {
+        openMatchDetail(matchCard.dataset.matchDetail, matchCard);
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      if (event.target.closest?.("[data-image-zoom], [data-match-player]")) return;
+      const matchCard = event.target.closest?.("[data-match-detail]");
+      if (!matchCard || state.adminViewOpen) return;
+      event.preventDefault();
+      openMatchDetail(matchCard.dataset.matchDetail, matchCard);
+    });
+
     els.mainNav.addEventListener("click", (e) => {
       const link = e.target.closest(".nav-link");
       if (!link) return;
@@ -1371,13 +2061,9 @@
     });
 
     els.clubsGrid.addEventListener("click", (e) => {
-      const card = e.target.closest("[data-filter-club]");
+      const card = e.target.closest("[data-club-detail]");
       if (!card) return;
-      const cid = card.dataset.filterClub;
-      state.selectedClubFilter = String(state.selectedClubFilter) === String(cid) ? "" : cid;
-      renderClubs();
-      els.playerClubFilter.value = state.selectedClubFilter;
-      renderPlayers();
+      openClubDetail(card.dataset.clubDetail, card);
     });
 
     els.playerClubFilter.addEventListener("change", (e) => {
@@ -1461,6 +2147,9 @@
           showToast("Pemain dihapus."); renderAdminWorkspace(); return;
         }
 
+        const matchDetail = e.target.closest("[data-match-detail]");
+        if (matchDetail) { openMatchDetail(matchDetail.dataset.matchDetail, matchDetail); return; }
+
         const em = e.target.closest("[data-edit-match]");
         if (em) { state.editing.pertandingan = em.dataset.editMatch; renderAdminPertandingan(); return; }
         const dm = e.target.closest("[data-del-match]");
@@ -1482,6 +2171,15 @@
           const newGol = Number(inc.dataset.curGol) + 1;
           state.data = (await API.saveStatistikGol({ jumlah_gol: newGol }, inc.dataset.incGol)).overview;
           showToast("Gol ditambahkan (+1)!"); renderAdminWorkspace(); return;
+        }
+        const incAssist = e.target.closest("[data-inc-assist]");
+        if (incAssist) {
+          const newAssist = Number(incAssist.dataset.curAssist) + 1;
+          state.data = (await API.saveStatistikGol({
+            jumlah_gol: Number(incAssist.closest("tr").querySelector("[data-cur-gol]")?.dataset.curGol || 0),
+            jumlah_assist: newAssist
+          }, incAssist.dataset.incAssist)).overview;
+          showToast("Assist ditambahkan (+1)!"); renderAdminWorkspace(); return;
         }
         const est = e.target.closest("[data-edit-stat]");
         if (est) { state.editing.statistik = est.dataset.editStat; renderAdminStatistik(); return; }
@@ -1509,6 +2207,7 @@
     bindEvents();
     await refreshOverview();
     window.setInterval(refreshLiveScores, 15000);
+    window.setInterval(updateMatchClocks, 1000);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) refreshLiveScores();
     });

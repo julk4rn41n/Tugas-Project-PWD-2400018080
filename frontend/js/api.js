@@ -158,6 +158,10 @@ window.TournamentAPI = (function () {
     createPertandingan: (payload) => request("POST", "pertandingan", payload, true),
     updatePertandingan: (id, payload) => request("PUT", `pertandingan/${id}`, payload, true),
     deletePertandingan: (id) => request("DELETE", `pertandingan/${id}`, null, true),
+    getMatchDetail: (id) => request("GET", `pertandingan/${id}/detail`),
+    saveMatchLineups: (id, payload) => request("PUT", `pertandingan/${id}/susunan`, payload, true),
+    createMatchEvent: (id, payload) => request("POST", `pertandingan/${id}/events`, payload, true),
+    deleteMatchEvent: (id) => request("DELETE", `pertandingan-event/${id}`, null, true),
 
     saveKlasemen: (payload, id = null) =>
       id ? request("PUT", `klasemen/${id}`, payload, true) : request("POST", "klasemen", payload, true),

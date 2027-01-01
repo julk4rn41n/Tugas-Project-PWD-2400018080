@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS pertandingan (
   tanggal DATETIME NOT NULL,
   babak VARCHAR(50) NOT NULL,
   status_pertandingan VARCHAR(20) NOT NULL DEFAULT 'scheduled',
+  kickoff_at DATETIME NULL,
   skor_penalti_home INT NULL DEFAULT NULL,
   skor_penalti_away INT NULL DEFAULT NULL,
   CONSTRAINT fk_pertandingan_home
@@ -86,7 +87,63 @@ CREATE TABLE IF NOT EXISTS statistik_pemain (
   id_statistik INT AUTO_INCREMENT PRIMARY KEY,
   id_pemain INT NOT NULL UNIQUE,
   jumlah_gol INT NOT NULL DEFAULT 0,
+  jumlah_assist INT NOT NULL DEFAULT 0,
   CONSTRAINT fk_statistik_pemain
     FOREIGN KEY (id_pemain) REFERENCES pemain(id_pemain)
     ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS pertandingan_tim (
+  id_pertandingan INT NOT NULL,
+  id_klub INT NOT NULL,
+  formasi VARCHAR(20) NOT NULL DEFAULT '4-4-2',
+  PRIMARY KEY (id_pertandingan, id_klub),
+  CONSTRAINT fk_pertandingan_tim_match
+    FOREIGN KEY (id_pertandingan) REFERENCES pertandingan(id_pertandingan)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_pertandingan_tim_club
+    FOREIGN KEY (id_klub) REFERENCES klub(id_klub)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS pertandingan_susunan (
+  id_susunan INT AUTO_INCREMENT PRIMARY KEY,
+  id_pertandingan INT NOT NULL,
+  id_klub INT NOT NULL,
+  id_pemain INT NOT NULL,
+  posisi_lapangan VARCHAR(30) NOT NULL,
+  peran VARCHAR(20) NOT NULL,
+  urutan SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  UNIQUE KEY uq_pertandingan_susunan_player (id_pertandingan, id_klub, id_pemain),
+  CONSTRAINT fk_pertandingan_susunan_team
+    FOREIGN KEY (id_pertandingan, id_klub) REFERENCES pertandingan_tim(id_pertandingan, id_klub)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_pertandingan_susunan_player
+    FOREIGN KEY (id_pemain) REFERENCES pemain(id_pemain)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS pertandingan_event (
+  id_event INT AUTO_INCREMENT PRIMARY KEY,
+  id_pertandingan INT NOT NULL,
+  id_klub INT NOT NULL,
+  jenis_event VARCHAR(24) NOT NULL,
+  menit SMALLINT UNSIGNED NOT NULL,
+  id_pemain INT NOT NULL,
+  id_pemain_kedua INT NULL,
+  catatan VARCHAR(255) NOT NULL DEFAULT '',
+  dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_pertandingan_event_order (id_pertandingan, menit, id_event),
+  CONSTRAINT fk_pertandingan_event_match
+    FOREIGN KEY (id_pertandingan) REFERENCES pertandingan(id_pertandingan)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_pertandingan_event_club
+    FOREIGN KEY (id_klub) REFERENCES klub(id_klub)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_pertandingan_event_player
+    FOREIGN KEY (id_pemain) REFERENCES pemain(id_pemain)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT fk_pertandingan_event_second_player
+    FOREIGN KEY (id_pemain_kedua) REFERENCES pemain(id_pemain)
+    ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;

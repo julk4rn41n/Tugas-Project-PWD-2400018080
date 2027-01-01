@@ -70,6 +70,7 @@ $segments = array_values(array_filter(explode('/', trim($route, '/'))));
 $resource = $segments[0] ?? 'overview';
 $id = isset($segments[1]) && is_numeric($segments[1]) ? (int) $segments[1] : null;
 $subAction = $segments[1] ?? null;
+$action = $segments[2] ?? null;
 
 try {
     $pdo = get_db();
@@ -234,7 +235,8 @@ try {
             $sql = '
                 SELECT p.*, k.nama_klub, k.negara AS negara_klub, k.logo AS logo_klub,
                        COALESCE(sp.id_statistik, 0) AS id_statistik,
-                       COALESCE(sp.jumlah_gol, 0) AS jumlah_gol
+                       COALESCE(sp.jumlah_gol, 0) AS jumlah_gol,
+                       COALESCE(sp.jumlah_assist, 0) AS jumlah_assist
                 FROM pemain p
                 INNER JOIN klub k ON k.id_klub = p.id_klub
                 LEFT JOIN statistik_pemain sp ON sp.id_pemain = p.id_pemain
@@ -245,10 +247,19 @@ try {
         }
 
         if ($resource === 'pertandingan') {
+            if ($id !== null && $action === 'detail') {
+                json_response(200, fetch_match_detail($pdo, $id));
+            }
             $sql = '
                 SELECT pt.*,
                        kh.nama_klub AS nama_home, kh.logo AS logo_home,
-                       ka.nama_klub AS nama_away, ka.logo AS logo_away
+                       ka.nama_klub AS nama_away, ka.logo AS logo_away,
+                       (SELECT COUNT(*) FROM pertandingan_event pe
+                        WHERE pe.id_pertandingan = pt.id_pertandingan
+                          AND pe.jenis_event IN (\'goal\', \'penalty_goal\')) AS event_score_count,
+                       (SELECT COUNT(*) FROM pertandingan_event pe
+                        WHERE pe.id_pertandingan = pt.id_pertandingan
+                          AND pe.jenis_event IN (\'shootout_goal\', \'shootout_miss\')) AS event_shootout_count
                 FROM pertandingan pt
                 INNER JOIN klub kh ON kh.id_klub = pt.id_klub_home
                 INNER JOIN klub ka ON ka.id_klub = pt.id_klub_away
@@ -271,7 +282,7 @@ try {
 
         if ($resource === 'top-skor' || $resource === 'statistik-pemain') {
             $sql = '
-                SELECT sp.id_statistik, sp.id_pemain, sp.jumlah_gol,
+                SELECT sp.id_statistik, sp.id_pemain, sp.jumlah_gol, sp.jumlah_assist,
                        p.nama_pemain, p.posisi, p.nomor_punggung, p.foto, p.id_klub,
                        k.nama_klub, k.logo AS logo_klub
                 FROM statistik_pemain sp
@@ -302,6 +313,29 @@ try {
     }
 
     $body = read_json_input();
+
+    if ($resource === 'pertandingan' && $id !== null && $action === 'susunan' && $method === 'PUT') {
+        save_match_lineups($pdo, $id, $body);
+        json_response(200, ['ok' => true, 'detail' => fetch_match_detail($pdo, $id)]);
+    }
+
+    if ($resource === 'pertandingan' && $id !== null && $action === 'events' && $method === 'POST') {
+        create_match_event($pdo, $id, $body);
+        json_response(201, [
+            'ok' => true,
+            'detail' => fetch_match_detail($pdo, $id),
+            'overview' => fetch_full_overview($pdo),
+        ]);
+    }
+
+    if ($resource === 'pertandingan-event' && $id !== null && $method === 'DELETE') {
+        $matchId = delete_match_event($pdo, $id);
+        json_response(200, [
+            'ok' => true,
+            'detail' => fetch_match_detail($pdo, $matchId),
+            'overview' => fetch_full_overview($pdo),
+        ]);
+    }
 
     // --- CRUD KLUB ---
     if ($resource === 'klub') {
@@ -368,7 +402,7 @@ try {
                 $stmt->execute([$idKlub, $nama, $posisi, $nomor, $foto]);
                 $newId = (int) $pdo->lastInsertId();
 
-                $stStat = $pdo->prepare('INSERT INTO statistik_pemain (id_pemain, jumlah_gol) VALUES (?, ?)');
+                $stStat = $pdo->prepare('INSERT INTO statistik_pemain (id_pemain, jumlah_gol, jumlah_assist) VALUES (?, ?, 0)');
                 $stStat->execute([$newId, $golAwal]);
                 $pdo->commit();
             } catch (Throwable $e) {
@@ -392,6 +426,20 @@ try {
                 json_error(422, 'Posisi pemain harus GK, DF, MF, atau FW.');
             }
             require_resource_exists($pdo, 'klub', $idKlub);
+            $oldClubStmt = $pdo->prepare('SELECT id_klub FROM pemain WHERE id_pemain = ?');
+            $oldClubStmt->execute([$id]);
+            $oldClubId = (int) $oldClubStmt->fetchColumn();
+            if ($oldClubId !== $idKlub) {
+                $participationStmt = $pdo->prepare('
+                    SELECT
+                      (SELECT COUNT(*) FROM pertandingan_event WHERE id_pemain = ? OR id_pemain_kedua = ?)
+                      + (SELECT COUNT(*) FROM pertandingan_susunan WHERE id_pemain = ?)
+                ');
+                $participationStmt->execute([$id, $id, $id]);
+                if ((int) $participationStmt->fetchColumn() > 0) {
+                    json_error(409, 'Klub pemain tidak dapat diganti setelah ia dicatat pada pertandingan.');
+                }
+            }
 
             $stmt = $pdo->prepare('UPDATE pemain SET id_klub = ?, nama_pemain = ?, posisi = ?, nomor_punggung = ?, foto = ? WHERE id_pemain = ?');
             $stmt->execute([$idKlub, $nama, $posisi, $nomor, $foto, $id]);
@@ -400,6 +448,11 @@ try {
                 $gol = input_integer($body, 'jumlah_gol', 0, 100000);
                 $stStat = $pdo->prepare('UPDATE statistik_pemain SET jumlah_gol = ? WHERE id_pemain = ?');
                 $stStat->execute([$gol, $id]);
+            }
+            if (array_key_exists('jumlah_assist', $body)) {
+                $assist = input_integer($body, 'jumlah_assist', 0, 100000);
+                $stStat = $pdo->prepare('UPDATE statistik_pemain SET jumlah_assist = ? WHERE id_pemain = ?');
+                $stStat->execute([$assist, $id]);
             }
 
             json_response(200, ['ok' => true, 'overview' => fetch_full_overview($pdo)]);
@@ -435,13 +488,17 @@ try {
             require_resource_exists($pdo, 'klub', $homeId);
             require_resource_exists($pdo, 'klub', $awayId);
 
-            $stmt = $pdo->prepare('INSERT INTO pertandingan (id_klub_home, id_klub_away, skor_home, skor_away, tanggal, babak, status_pertandingan, skor_penalti_home, skor_penalti_away) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-            $stmt->execute([$homeId, $awayId, $skorHome, $skorAway, $tanggal, $babak, $status, $skorPenaltiHome, $skorPenaltiAway]);
+            $kickoffAt = $status === 'live' ? gmdate('Y-m-d H:i:s') : null;
+            $stmt = $pdo->prepare('INSERT INTO pertandingan (id_klub_home, id_klub_away, skor_home, skor_away, tanggal, babak, status_pertandingan, kickoff_at, skor_penalti_home, skor_penalti_away) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmt->execute([$homeId, $awayId, $skorHome, $skorAway, $tanggal, $babak, $status, $kickoffAt, $skorPenaltiHome, $skorPenaltiAway]);
             json_response(201, ['ok' => true, 'id_pertandingan' => (int) $pdo->lastInsertId(), 'overview' => fetch_full_overview($pdo)]);
         }
 
         if ($method === 'PUT' && $id !== null) {
             require_resource_exists($pdo, 'pertandingan', $id);
+            $currentStmt = $pdo->prepare('SELECT id_klub_home, id_klub_away, status_pertandingan, kickoff_at, skor_home, skor_away, skor_penalti_home, skor_penalti_away FROM pertandingan WHERE id_pertandingan = ?');
+            $currentStmt->execute([$id]);
+            $current = $currentStmt->fetch();
             $homeId = input_integer($body, 'id_klub_home', 1);
             $awayId = input_integer($body, 'id_klub_away', 1);
             $skorHome = input_score($body, 'skor_home');
@@ -460,9 +517,49 @@ try {
             validate_match_state($status, $skorHome, $skorAway, $skorPenaltiHome, $skorPenaltiAway);
             require_resource_exists($pdo, 'klub', $homeId);
             require_resource_exists($pdo, 'klub', $awayId);
+            if (
+                $homeId !== (int) $current['id_klub_home']
+                || $awayId !== (int) $current['id_klub_away']
+            ) {
+                $detailCountStmt = $pdo->prepare('
+                    SELECT
+                      (SELECT COUNT(*) FROM pertandingan_event WHERE id_pertandingan = ?)
+                      + (SELECT COUNT(*) FROM pertandingan_tim WHERE id_pertandingan = ?)
+                ');
+                $detailCountStmt->execute([$id, $id]);
+                if ((int) $detailCountStmt->fetchColumn() > 0) {
+                    json_error(409, 'Klub tidak dapat diganti setelah detail pertandingan dicatat.');
+                }
+            }
 
-            $stmt = $pdo->prepare('UPDATE pertandingan SET id_klub_home = ?, id_klub_away = ?, skor_home = ?, skor_away = ?, tanggal = ?, babak = ?, status_pertandingan = ?, skor_penalti_home = ?, skor_penalti_away = ? WHERE id_pertandingan = ?');
-            $stmt->execute([$homeId, $awayId, $skorHome, $skorAway, $tanggal, $babak, $status, $skorPenaltiHome, $skorPenaltiAway, $id]);
+            $eventScoreStmt = $pdo->prepare("SELECT COUNT(*) FROM pertandingan_event WHERE id_pertandingan = ? AND jenis_event IN ('goal', 'penalty_goal')");
+            $eventScoreStmt->execute([$id]);
+            if (
+                (int) $eventScoreStmt->fetchColumn() > 0
+                && ($skorHome !== (isset($current['skor_home']) ? (int) $current['skor_home'] : null)
+                    || $skorAway !== (isset($current['skor_away']) ? (int) $current['skor_away'] : null))
+            ) {
+                json_error(409, 'Skor pertandingan dengan catatan gol harus diubah melalui detail pertandingan.');
+            }
+            $eventShootoutStmt = $pdo->prepare("SELECT COUNT(*) FROM pertandingan_event WHERE id_pertandingan = ? AND jenis_event IN ('shootout_goal', 'shootout_miss')");
+            $eventShootoutStmt->execute([$id]);
+            if (
+                (int) $eventShootoutStmt->fetchColumn() > 0
+                && ($skorPenaltiHome !== ($current['skor_penalti_home'] === null ? null : (int) $current['skor_penalti_home'])
+                    || $skorPenaltiAway !== ($current['skor_penalti_away'] === null ? null : (int) $current['skor_penalti_away']))
+            ) {
+                json_error(409, 'Skor adu penalti dengan catatan tendangan harus diubah melalui detail pertandingan.');
+            }
+
+            $kickoffAt = $status === 'scheduled'
+                ? null
+                : (!empty($current['kickoff_at'])
+                    ? $current['kickoff_at']
+                    : (($status === 'live' || $current['status_pertandingan'] === 'live')
+                        ? gmdate('Y-m-d H:i:s')
+                        : null));
+            $stmt = $pdo->prepare('UPDATE pertandingan SET id_klub_home = ?, id_klub_away = ?, skor_home = ?, skor_away = ?, tanggal = ?, babak = ?, kickoff_at = ?, status_pertandingan = ?, skor_penalti_home = ?, skor_penalti_away = ? WHERE id_pertandingan = ?');
+            $stmt->execute([$homeId, $awayId, $skorHome, $skorAway, $tanggal, $babak, $kickoffAt, $status, $skorPenaltiHome, $skorPenaltiAway, $id]);
             json_response(200, ['ok' => true, 'overview' => fetch_full_overview($pdo)]);
         }
 
@@ -530,20 +627,36 @@ try {
             $idPemain = input_integer($body, 'id_pemain', 1);
             $gol = input_integer($body, 'jumlah_gol', 0, 100000, 0);
             require_resource_exists($pdo, 'pemain', $idPemain);
-            $stmt = $pdo->prepare('
-                INSERT INTO statistik_pemain (id_pemain, jumlah_gol)
-                VALUES (?, ?)
-                ON DUPLICATE KEY UPDATE jumlah_gol = VALUES(jumlah_gol)
-            ');
-            $stmt->execute([$idPemain, $gol]);
+            if (array_key_exists('jumlah_assist', $body)) {
+                $assist = input_integer($body, 'jumlah_assist', 0, 100000);
+                $stmt = $pdo->prepare('
+                    INSERT INTO statistik_pemain (id_pemain, jumlah_gol, jumlah_assist)
+                    VALUES (?, ?, ?)
+                    ON DUPLICATE KEY UPDATE jumlah_gol = VALUES(jumlah_gol), jumlah_assist = VALUES(jumlah_assist)
+                ');
+                $stmt->execute([$idPemain, $gol, $assist]);
+            } else {
+                $stmt = $pdo->prepare('
+                    INSERT INTO statistik_pemain (id_pemain, jumlah_gol)
+                    VALUES (?, ?)
+                    ON DUPLICATE KEY UPDATE jumlah_gol = VALUES(jumlah_gol)
+                ');
+                $stmt->execute([$idPemain, $gol]);
+            }
             json_response(201, ['ok' => true, 'overview' => fetch_full_overview($pdo)]);
         }
 
         if ($method === 'PUT' && $id !== null) {
             require_resource_exists($pdo, 'statistik-pemain', $id);
             $gol = input_integer($body, 'jumlah_gol', 0, 100000);
-            $stmt = $pdo->prepare('UPDATE statistik_pemain SET jumlah_gol = ? WHERE id_statistik = ?');
-            $stmt->execute([$gol, $id]);
+            if (array_key_exists('jumlah_assist', $body)) {
+                $assist = input_integer($body, 'jumlah_assist', 0, 100000);
+                $stmt = $pdo->prepare('UPDATE statistik_pemain SET jumlah_gol = ?, jumlah_assist = ? WHERE id_statistik = ?');
+                $stmt->execute([$gol, $assist, $id]);
+            } else {
+                $stmt = $pdo->prepare('UPDATE statistik_pemain SET jumlah_gol = ? WHERE id_statistik = ?');
+                $stmt->execute([$gol, $id]);
+            }
             json_response(200, ['ok' => true, 'overview' => fetch_full_overview($pdo)]);
         }
 
@@ -567,6 +680,457 @@ try {
     json_error(500, 'Terjadi kesalahan internal. Silakan coba lagi nanti.');
 }
 
+function fetch_match_detail(PDO $pdo, int $matchId): array
+{
+    $matchStmt = $pdo->prepare('
+        SELECT pt.*,
+               kh.nama_klub AS nama_home, kh.logo AS logo_home,
+               ka.nama_klub AS nama_away, ka.logo AS logo_away
+        FROM pertandingan pt
+        INNER JOIN klub kh ON kh.id_klub = pt.id_klub_home
+        INNER JOIN klub ka ON ka.id_klub = pt.id_klub_away
+        WHERE pt.id_pertandingan = ?
+        LIMIT 1
+    ');
+    $matchStmt->execute([$matchId]);
+    $match = $matchStmt->fetch();
+    if (!$match) {
+        json_error(404, 'Pertandingan tidak ditemukan.');
+    }
+
+    $teamStmt = $pdo->prepare('
+        SELECT k.id_klub, COALESCE(mt.formasi, \'4-4-2\') AS formasi, k.nama_klub, k.logo
+        FROM pertandingan m
+        INNER JOIN klub k ON k.id_klub = m.id_klub_home
+        LEFT JOIN pertandingan_tim mt ON mt.id_pertandingan = m.id_pertandingan AND mt.id_klub = k.id_klub
+        WHERE m.id_pertandingan = ?
+        UNION ALL
+        SELECT k.id_klub, COALESCE(mt.formasi, \'4-4-2\') AS formasi, k.nama_klub, k.logo
+        FROM pertandingan m
+        INNER JOIN klub k ON k.id_klub = m.id_klub_away
+        LEFT JOIN pertandingan_tim mt ON mt.id_pertandingan = m.id_pertandingan AND mt.id_klub = k.id_klub
+        WHERE m.id_pertandingan = ?
+    ');
+    $teamStmt->execute([$matchId, $matchId]);
+    $teams = $teamStmt->fetchAll();
+    $lineupStmt = $pdo->prepare('
+        SELECT ps.id_pemain, ps.posisi_lapangan, ps.peran, ps.urutan,
+               p.nama_pemain, p.posisi, p.nomor_punggung, p.foto,
+               COALESCE(sp.jumlah_gol, 0) AS jumlah_gol,
+               COALESCE(sp.jumlah_assist, 0) AS jumlah_assist
+        FROM pertandingan_susunan ps
+        INNER JOIN pemain p ON p.id_pemain = ps.id_pemain
+        LEFT JOIN statistik_pemain sp ON sp.id_pemain = p.id_pemain
+        WHERE ps.id_pertandingan = ? AND ps.id_klub = ?
+        ORDER BY CASE WHEN ps.peran = \'starter\' THEN 0 ELSE 1 END, ps.urutan, p.nama_pemain
+    ');
+    foreach ($teams as &$team) {
+        $lineupStmt->execute([$matchId, $team['id_klub']]);
+        $team['pemain'] = $lineupStmt->fetchAll();
+    }
+    unset($team);
+
+    $eventStmt = $pdo->prepare('
+        SELECT pe.*,
+               k.nama_klub,
+               p.nama_pemain, p.nomor_punggung, p.foto,
+               COALESCE(sp.jumlah_gol, 0) AS jumlah_gol,
+               COALESCE(sp.jumlah_assist, 0) AS jumlah_assist,
+               p2.nama_pemain AS nama_pemain_kedua,
+               p2.nomor_punggung AS nomor_punggung_kedua,
+               p2.foto AS foto_pemain_kedua
+        FROM pertandingan_event pe
+        INNER JOIN klub k ON k.id_klub = pe.id_klub
+        INNER JOIN pemain p ON p.id_pemain = pe.id_pemain
+        LEFT JOIN statistik_pemain sp ON sp.id_pemain = p.id_pemain
+        LEFT JOIN pemain p2 ON p2.id_pemain = pe.id_pemain_kedua
+        WHERE pe.id_pertandingan = ?
+        ORDER BY pe.menit ASC, pe.id_event ASC
+    ');
+    $eventStmt->execute([$matchId]);
+
+    return [
+        'match' => $match,
+        'teams' => $teams,
+        'events' => $eventStmt->fetchAll(),
+    ];
+}
+
+function save_match_lineups(PDO $pdo, int $matchId, array $body): void
+{
+    require_resource_exists($pdo, 'pertandingan', $matchId);
+    $matchStmt = $pdo->prepare('SELECT id_klub_home, id_klub_away FROM pertandingan WHERE id_pertandingan = ?');
+    $matchStmt->execute([$matchId]);
+    $match = $matchStmt->fetch();
+    $expectedClubs = [(int) $match['id_klub_home'], (int) $match['id_klub_away']];
+    $teams = $body['teams'] ?? null;
+    if (!is_array($teams) || count($teams) !== 2) {
+        json_error(422, 'Susunan harus memuat kedua klub pertandingan.');
+    }
+
+    $validated = [];
+    $seenClubs = [];
+    $seenPlayers = [];
+    foreach ($teams as $team) {
+        if (!is_array($team)) {
+            json_error(422, 'Data susunan klub tidak valid.');
+        }
+        $clubId = input_integer($team, 'id_klub', 1);
+        if (!in_array($clubId, $expectedClubs, true) || in_array($clubId, $seenClubs, true)) {
+            json_error(422, 'Klub pada susunan tidak sesuai dengan pertandingan.');
+        }
+        $seenClubs[] = $clubId;
+        $formation = input_string($team, 'formasi', 20);
+        if (!preg_match('/^\d{1,2}(?:-\d{1,2}){1,4}$/D', $formation)) {
+            json_error(422, 'Formasi harus berupa angka yang dipisahkan tanda hubung, contoh 4-4-2.');
+        }
+        $players = $team['pemain'] ?? null;
+        if (!is_array($players) || count($players) > 23) {
+            json_error(422, 'Setiap susunan klub dapat memuat maksimal 23 pemain.');
+        }
+
+        $starterCount = 0;
+        $validatedPlayers = [];
+        foreach ($players as $index => $player) {
+            if (!is_array($player)) {
+                json_error(422, 'Data pemain pada susunan tidak valid.');
+            }
+            $playerId = input_integer($player, 'id_pemain', 1);
+            if (in_array($playerId, $seenPlayers, true)) {
+                json_error(422, 'Pemain yang sama tidak boleh muncul pada kedua klub atau dua kali.');
+            }
+            $seenPlayers[] = $playerId;
+            $role = strtolower(input_string($player, 'peran', 20));
+            $position = strtoupper(input_string($player, 'posisi_lapangan', 30));
+            if (!in_array($role, ['starter', 'substitute'], true)) {
+                json_error(422, 'Peran pemain harus starter atau substitute.');
+            }
+            if (!in_array($position, ['GK', 'DF', 'MF', 'FW'], true)) {
+                json_error(422, 'Posisi lapangan harus GK, DF, MF, atau FW.');
+            }
+            if ($role === 'starter') {
+                $starterCount++;
+            }
+            assert_match_player_belongs_to_club($pdo, $playerId, $clubId);
+            $validatedPlayers[] = [
+                'id_pemain' => $playerId,
+                'posisi_lapangan' => $position,
+                'peran' => $role,
+                'urutan' => input_integer($player, 'urutan', 0, 100, $index),
+            ];
+        }
+        if ($starterCount > 11) {
+            json_error(422, 'Maksimal 11 pemain starter untuk setiap klub.');
+        }
+        $validated[] = [
+            'id_klub' => $clubId,
+            'formasi' => $formation,
+            'pemain' => $validatedPlayers,
+        ];
+    }
+    sort($seenClubs);
+    sort($expectedClubs);
+    if ($seenClubs !== $expectedClubs) {
+        json_error(422, 'Susunan harus memuat klub kandang dan tandang.');
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $deleteStmt = $pdo->prepare('DELETE FROM pertandingan_tim WHERE id_pertandingan = ?');
+        $deleteStmt->execute([$matchId]);
+        $teamInsert = $pdo->prepare('INSERT INTO pertandingan_tim (id_pertandingan, id_klub, formasi) VALUES (?, ?, ?)');
+        $playerInsert = $pdo->prepare('
+            INSERT INTO pertandingan_susunan (id_pertandingan, id_klub, id_pemain, posisi_lapangan, peran, urutan)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ');
+        foreach ($validated as $team) {
+            $teamInsert->execute([$matchId, $team['id_klub'], $team['formasi']]);
+            foreach ($team['pemain'] as $player) {
+                $playerInsert->execute([
+                    $matchId,
+                    $team['id_klub'],
+                    $player['id_pemain'],
+                    $player['posisi_lapangan'],
+                    $player['peran'],
+                    $player['urutan'],
+                ]);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+function create_match_event(PDO $pdo, int $matchId, array $body): void
+{
+    $matchStmt = $pdo->prepare('SELECT * FROM pertandingan WHERE id_pertandingan = ? LIMIT 1');
+    $matchStmt->execute([$matchId]);
+    $match = $matchStmt->fetch();
+    if (!$match) {
+        json_error(404, 'Pertandingan tidak ditemukan.');
+    }
+    if (!in_array($match['status_pertandingan'], ['live', 'finished'], true)) {
+        json_error(409, 'Event hanya dapat ditambahkan pada pertandingan yang sedang berlangsung atau selesai.');
+    }
+
+    $clubId = input_integer($body, 'id_klub', 1);
+    if (!in_array($clubId, [(int) $match['id_klub_home'], (int) $match['id_klub_away']], true)) {
+        json_error(422, 'Klub event tidak sesuai dengan pertandingan.');
+    }
+    $eventType = strtolower(input_string($body, 'jenis_event', 24));
+    $allowedTypes = [
+        'goal', 'penalty_goal', 'penalty_miss', 'shootout_goal', 'shootout_miss',
+        'yellow_card', 'red_card', 'injury', 'injury_return', 'substitution',
+    ];
+    if (!in_array($eventType, $allowedTypes, true)) {
+        json_error(422, 'Jenis event pertandingan tidak valid.');
+    }
+    $minute = input_integer($body, 'menit', 0, 200);
+    $playerId = input_integer($body, 'id_pemain', 1);
+    $secondPlayerId = null;
+    if (isset($body['id_pemain_kedua']) && $body['id_pemain_kedua'] !== '') {
+        $secondPlayerId = input_integer($body, 'id_pemain_kedua', 1);
+    }
+    $note = input_string($body, 'catatan', 255, false);
+    assert_match_player_belongs_to_club($pdo, $playerId, $clubId);
+
+    $isSubstitution = $eventType === 'substitution';
+    $allowsSecondPlayer = $isSubstitution || $eventType === 'goal';
+    if ($isSubstitution && $secondPlayerId === null) {
+        json_error(422, 'Pilih pemain pengganti yang masuk.');
+    }
+    if (!$allowsSecondPlayer && $secondPlayerId !== null) {
+        json_error(422, 'Event ini tidak menggunakan pemain kedua.');
+    }
+    if ($secondPlayerId !== null) {
+        if ($secondPlayerId === $playerId) {
+            json_error(422, 'Pemain tidak dapat dipasangkan dengan dirinya sendiri.');
+        }
+        assert_match_player_belongs_to_club($pdo, $secondPlayerId, $clubId);
+    }
+
+    $lineupExistsStmt = $pdo->prepare('SELECT COUNT(*) FROM pertandingan_susunan WHERE id_pertandingan = ? AND id_klub = ?');
+    $lineupExistsStmt->execute([$matchId, $clubId]);
+    $hasLineup = (int) $lineupExistsStmt->fetchColumn() > 0;
+    $activePlayers = [];
+    if ($hasLineup) {
+        $activePlayers = match_active_player_ids($pdo, $matchId, $clubId);
+        $playerIsActive = isset($activePlayers[$playerId]);
+        if ($isSubstitution) {
+            if (!$playerIsActive) {
+                json_error(422, 'Pemain yang keluar harus berada di lapangan.');
+            }
+            $incomingRole = match_lineup_role($pdo, $matchId, $clubId, $secondPlayerId);
+            if ($incomingRole !== 'substitute' || isset($activePlayers[$secondPlayerId])) {
+                json_error(422, 'Pemain pengganti harus terdaftar sebagai cadangan dan belum masuk.');
+            }
+        } elseif (
+            in_array($eventType, ['goal', 'penalty_goal', 'penalty_miss', 'yellow_card', 'red_card', 'injury'], true)
+            && !$playerIsActive
+        ) {
+            json_error(422, 'Pemain pada event harus berada di lapangan.');
+        }
+        if (
+            $eventType === 'goal'
+            && $secondPlayerId !== null
+            && !isset($activePlayers[$secondPlayerId])
+        ) {
+            json_error(422, 'Pemain pemberi assist harus berada di lapangan.');
+        }
+    }
+    if ($eventType === 'goal' && $secondPlayerId !== null) {
+        assert_match_player_belongs_to_club($pdo, $secondPlayerId, $clubId);
+    }
+    if (in_array($eventType, ['shootout_goal', 'shootout_miss'], true)) {
+        if (
+            $match['skor_home'] === null
+            || $match['skor_away'] === null
+            || (int) $match['skor_home'] !== (int) $match['skor_away']
+        ) {
+            json_error(409, 'Adu penalti hanya dapat dicatat setelah skor reguler imbang.');
+        }
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $insert = $pdo->prepare('
+            INSERT INTO pertandingan_event
+                (id_pertandingan, id_klub, jenis_event, menit, id_pemain, id_pemain_kedua, catatan)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ');
+        $insert->execute([$matchId, $clubId, $eventType, $minute, $playerId, $secondPlayerId, $note]);
+
+        if (in_array($eventType, ['goal', 'penalty_goal'], true)) {
+            $scoreColumn = (int) $match['id_klub_home'] === $clubId ? 'skor_home' : 'skor_away';
+            $pdo->prepare("UPDATE pertandingan SET {$scoreColumn} = COALESCE({$scoreColumn}, 0) + 1 WHERE id_pertandingan = ?")
+                ->execute([$matchId]);
+        } elseif (in_array($eventType, ['shootout_goal', 'shootout_miss'], true)) {
+            if ($match['skor_penalti_home'] === null || $match['skor_penalti_away'] === null) {
+                $pdo->prepare('UPDATE pertandingan SET skor_penalti_home = 0, skor_penalti_away = 0 WHERE id_pertandingan = ?')
+                    ->execute([$matchId]);
+            }
+            if ($eventType === 'shootout_goal') {
+                $scoreColumn = (int) $match['id_klub_home'] === $clubId ? 'skor_penalti_home' : 'skor_penalti_away';
+                $pdo->prepare("UPDATE pertandingan SET {$scoreColumn} = COALESCE({$scoreColumn}, 0) + 1 WHERE id_pertandingan = ?")
+                    ->execute([$matchId]);
+            }
+        }
+
+        $goals = in_array($eventType, ['goal', 'penalty_goal'], true) ? 1 : 0;
+        $assists = $eventType === 'goal' && $secondPlayerId !== null ? 1 : 0;
+        if ($goals > 0 || $assists > 0) {
+            $stat = $pdo->prepare('
+                INSERT INTO statistik_pemain (id_pemain, jumlah_gol, jumlah_assist)
+                VALUES (?, ?, ?)
+                ON DUPLICATE KEY UPDATE
+                    jumlah_gol = jumlah_gol + VALUES(jumlah_gol),
+                    jumlah_assist = jumlah_assist + VALUES(jumlah_assist)
+            ');
+            $stat->execute([$playerId, $goals, 0]);
+            if ($assists > 0) {
+                $assistStat = $pdo->prepare('
+                    INSERT INTO statistik_pemain (id_pemain, jumlah_gol, jumlah_assist)
+                    VALUES (?, 0, 1)
+                    ON DUPLICATE KEY UPDATE jumlah_assist = jumlah_assist + 1
+                ');
+                $assistStat->execute([$secondPlayerId]);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+function delete_match_event(PDO $pdo, int $eventId): int
+{
+    $eventStmt = $pdo->prepare('
+        SELECT pe.*, pt.id_klub_home, pt.skor_home, pt.skor_away,
+               pt.skor_penalti_home, pt.skor_penalti_away, pt.status_pertandingan
+        FROM pertandingan_event pe
+        INNER JOIN pertandingan pt ON pt.id_pertandingan = pe.id_pertandingan
+        WHERE pe.id_event = ?
+        LIMIT 1
+    ');
+    $eventStmt->execute([$eventId]);
+    $event = $eventStmt->fetch();
+    if (!$event) {
+        json_error(404, 'Event pertandingan tidak ditemukan.');
+    }
+    $matchId = (int) $event['id_pertandingan'];
+    $clubId = (int) $event['id_klub'];
+    $eventType = (string) $event['jenis_event'];
+
+    $pdo->beginTransaction();
+    try {
+        if (in_array($eventType, ['goal', 'penalty_goal'], true)) {
+            $scoreColumn = (int) $event['id_klub_home'] === $clubId ? 'skor_home' : 'skor_away';
+            $pdo->prepare("UPDATE pertandingan SET {$scoreColumn} = GREATEST(COALESCE({$scoreColumn}, 0) - 1, 0) WHERE id_pertandingan = ?")
+                ->execute([$matchId]);
+            $pdo->prepare('UPDATE statistik_pemain SET jumlah_gol = GREATEST(jumlah_gol - 1, 0) WHERE id_pemain = ?')
+                ->execute([$event['id_pemain']]);
+            if ($eventType === 'goal' && $event['id_pemain_kedua'] !== null) {
+                $pdo->prepare('UPDATE statistik_pemain SET jumlah_assist = GREATEST(jumlah_assist - 1, 0) WHERE id_pemain = ?')
+                    ->execute([$event['id_pemain_kedua']]);
+            }
+        } elseif (in_array($eventType, ['shootout_goal', 'shootout_miss'], true) && $eventType === 'shootout_goal') {
+            $scoreColumn = (int) $event['id_klub_home'] === $clubId ? 'skor_penalti_home' : 'skor_penalti_away';
+            $pdo->prepare("UPDATE pertandingan SET {$scoreColumn} = GREATEST(COALESCE({$scoreColumn}, 0) - 1, 0) WHERE id_pertandingan = ?")
+                ->execute([$matchId]);
+        }
+
+        $delete = $pdo->prepare('DELETE FROM pertandingan_event WHERE id_event = ?');
+        $delete->execute([$eventId]);
+
+        $remainingShootoutStmt = $pdo->prepare("
+            SELECT COUNT(*) FROM pertandingan_event
+            WHERE id_pertandingan = ? AND jenis_event IN ('shootout_goal', 'shootout_miss')
+        ");
+        $remainingShootoutStmt->execute([$matchId]);
+        $remainingShootout = (int) $remainingShootoutStmt->fetchColumn();
+        if ($remainingShootout === 0) {
+            $pdo->prepare('UPDATE pertandingan SET skor_penalti_home = NULL, skor_penalti_away = NULL WHERE id_pertandingan = ?')
+                ->execute([$matchId]);
+        } else {
+            $scoreStmt = $pdo->prepare('SELECT skor_penalti_home, skor_penalti_away FROM pertandingan WHERE id_pertandingan = ?');
+            $scoreStmt->execute([$matchId]);
+            $penaltyScores = $scoreStmt->fetch();
+            if (
+                $event['status_pertandingan'] === 'finished'
+                && (int) $penaltyScores['skor_penalti_home'] === (int) $penaltyScores['skor_penalti_away']
+            ) {
+                $pdo->prepare("UPDATE pertandingan SET status_pertandingan = 'live' WHERE id_pertandingan = ?")
+                    ->execute([$matchId]);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+    return $matchId;
+}
+
+function assert_match_player_belongs_to_club(PDO $pdo, int $playerId, int $clubId): void
+{
+    $stmt = $pdo->prepare('SELECT 1 FROM pemain WHERE id_pemain = ? AND id_klub = ? LIMIT 1');
+    $stmt->execute([$playerId, $clubId]);
+    if ($stmt->fetchColumn() === false) {
+        json_error(422, 'Pemain harus terdaftar pada klub yang dipilih.');
+    }
+}
+
+function match_lineup_role(PDO $pdo, int $matchId, int $clubId, int $playerId): ?string
+{
+    $stmt = $pdo->prepare('
+        SELECT peran FROM pertandingan_susunan
+        WHERE id_pertandingan = ? AND id_klub = ? AND id_pemain = ?
+        LIMIT 1
+    ');
+    $stmt->execute([$matchId, $clubId, $playerId]);
+    $role = $stmt->fetchColumn();
+    return $role === false ? null : (string) $role;
+}
+
+function match_active_player_ids(PDO $pdo, int $matchId, int $clubId): array
+{
+    $lineupStmt = $pdo->prepare("
+        SELECT id_pemain FROM pertandingan_susunan
+        WHERE id_pertandingan = ? AND id_klub = ? AND peran = 'starter'
+    ");
+    $lineupStmt->execute([$matchId, $clubId]);
+    $active = [];
+    foreach ($lineupStmt->fetchAll(PDO::FETCH_COLUMN) as $playerId) {
+        $active[(int) $playerId] = true;
+    }
+
+    $eventsStmt = $pdo->prepare("
+        SELECT jenis_event, id_pemain, id_pemain_kedua
+        FROM pertandingan_event
+        WHERE id_pertandingan = ? AND id_klub = ?
+          AND jenis_event IN ('substitution', 'red_card')
+        ORDER BY menit ASC, id_event ASC
+    ");
+    $eventsStmt->execute([$matchId, $clubId]);
+    foreach ($eventsStmt->fetchAll() as $event) {
+        $outgoingId = (int) $event['id_pemain'];
+        unset($active[$outgoingId]);
+        if ($event['jenis_event'] === 'substitution' && $event['id_pemain_kedua'] !== null) {
+            $active[(int) $event['id_pemain_kedua']] = true;
+        }
+    }
+    return $active;
+}
+
 function fetch_full_overview(PDO $pdo): array
 {
     $klub = $pdo->query('SELECT * FROM klub ORDER BY nama_klub ASC')->fetchAll();
@@ -574,7 +1138,8 @@ function fetch_full_overview(PDO $pdo): array
     $pemain = $pdo->query('
         SELECT p.*, k.nama_klub, k.negara AS negara_klub, k.logo AS logo_klub,
                COALESCE(sp.id_statistik, 0) AS id_statistik,
-               COALESCE(sp.jumlah_gol, 0) AS jumlah_gol
+               COALESCE(sp.jumlah_gol, 0) AS jumlah_gol,
+               COALESCE(sp.jumlah_assist, 0) AS jumlah_assist
         FROM pemain p
         INNER JOIN klub k ON k.id_klub = p.id_klub
         LEFT JOIN statistik_pemain sp ON sp.id_pemain = p.id_pemain
@@ -584,7 +1149,10 @@ function fetch_full_overview(PDO $pdo): array
     $pertandingan = $pdo->query('
         SELECT pt.*,
                kh.nama_klub AS nama_home, kh.logo AS logo_home,
-               ka.nama_klub AS nama_away, ka.logo AS logo_away
+               ka.nama_klub AS nama_away, ka.logo AS logo_away,
+               (SELECT COUNT(*) FROM pertandingan_event pe
+                WHERE pe.id_pertandingan = pt.id_pertandingan
+                  AND pe.jenis_event IN (\'goal\', \'penalty_goal\')) AS event_score_count
         FROM pertandingan pt
         INNER JOIN klub kh ON kh.id_klub = pt.id_klub_home
         INNER JOIN klub ka ON ka.id_klub = pt.id_klub_away
@@ -599,7 +1167,7 @@ function fetch_full_overview(PDO $pdo): array
     ')->fetchAll();
 
     $topSkor = $pdo->query('
-        SELECT sp.id_statistik, sp.id_pemain, sp.jumlah_gol,
+        SELECT sp.id_statistik, sp.id_pemain, sp.jumlah_gol, sp.jumlah_assist,
                p.nama_pemain, p.posisi, p.nomor_punggung, p.foto, p.id_klub,
                k.nama_klub, k.logo AS logo_klub
         FROM statistik_pemain sp

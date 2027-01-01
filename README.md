@@ -24,7 +24,7 @@ Pengunjung adalah role `visitor` tanpa login dan hanya dapat membaca endpoint pu
 ## Frontend M3
 
 Frontend tersedia di [frontend/](frontend/) dan didokumentasikan pada [frontend/README.md](frontend/README.md). Fitur yang digunakan untuk M3 mencakup Fetch API asynchronous, indikator loading, empty/error state, filter data, responsivitas mobile, feedback interaksi, dan aksesibilitas dasar.
-Skor pertandingan dapat diperbarui admin sebagai Terjadwal/Berlangsung/Selesai; halaman publik menampilkan skor live yang diperbarui setiap 15 detik dan hasil adu penalti.
+Skor pertandingan dapat diperbarui admin sebagai Terjadwal/Berlangsung/Selesai; halaman publik menampilkan skor live yang diperbarui setiap 15 detik dan hasil adu penalti. Klik kartu pertandingan untuk melihat timeline gol/penalti, kartu, cedera, susunan, formasi, pergantian, dan profil pemain. Admin dapat mencatat susunan serta event pertandingan; timer dimulai ketika status diubah menjadi Berlangsung.
 
 ## Deploy aplikasi lengkap ke Vercel Container Beta
 
@@ -63,7 +63,7 @@ Container tidak menyimpan upload secara permanen; karena itu gambar disimpan ke 
 Jalankan di hosting/VPS yang menyediakan PHP 8+, ekstensi `pdo_mysql` dan `fileinfo`, MySQL/MariaDB, HTTPS, serta Apache `mod_rewrite`, `mod_headers`, dan `AllowOverride All` untuk aturan `.htaccess`. Atur batas PHP agar upload maksimal 3 MB (misalnya `upload_max_filesize=3M`, `post_max_size=4M`).
 
 1. Buat database dan akun MySQL khusus aplikasi. Beri akun tersebut akses hanya ke database Tournament Arena; jangan gunakan `root` dan jangan izinkan akses database dari internet.
-2. Untuk database baru, impor [backend/database/schema.sql](backend/database/schema.sql). Untuk database lama, pilih database aplikasi, buat backup, lalu jalankan [backend/database/migrate_production.sql](backend/database/migrate_production.sql); migrasi ini menambahkan status pertandingan dan kolom skor penalti. Database dan schema tidak dibuat otomatis saat production berjalan.
+2. Untuk database baru, impor [backend/database/schema.sql](backend/database/schema.sql). Untuk database lama, pilih database aplikasi, buat backup, lalu jalankan [backend/database/migrate_production.sql](backend/database/migrate_production.sql); migrasi ini menambahkan status dan timer kick-off, skor penalti, assist, serta tabel susunan dan event pertandingan. Database dan schema tidak dibuat otomatis saat production berjalan.
 3. Jalankan `composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader` dari folder `backend/` untuk memasang dependency S3 dan SMTP.
 4. Atur environment variables berikut di konfigurasi host/PHP-FPM (jangan simpan rahasia di repository atau file yang dapat diunduh):
 
