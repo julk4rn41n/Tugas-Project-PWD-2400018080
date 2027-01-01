@@ -420,17 +420,23 @@ try {
             $awayId = input_integer($body, 'id_klub_away', 1);
             $skorHome = input_score($body, 'skor_home');
             $skorAway = input_score($body, 'skor_away');
+            $status = array_key_exists('status_pertandingan', $body)
+                ? strtolower(input_string($body, 'status_pertandingan', 20))
+                : (($skorHome !== null && $skorAway !== null) ? 'finished' : 'scheduled');
+            $skorPenaltiHome = input_score($body, 'skor_penalti_home');
+            $skorPenaltiAway = input_score($body, 'skor_penalti_away');
             $tanggal = input_datetime($body, 'tanggal');
             $babak = input_string($body, 'babak', 50);
 
-            if ($homeId === $awayId || (($skorHome === null) !== ($skorAway === null))) {
-                json_error(422, 'Klub harus berbeda dan kedua skor harus diisi bersama atau dikosongkan bersama.');
+            if ($homeId === $awayId) {
+                json_error(422, 'Klub kandang dan tandang harus berbeda.');
             }
+            validate_match_state($status, $skorHome, $skorAway, $skorPenaltiHome, $skorPenaltiAway);
             require_resource_exists($pdo, 'klub', $homeId);
             require_resource_exists($pdo, 'klub', $awayId);
 
-            $stmt = $pdo->prepare('INSERT INTO pertandingan (id_klub_home, id_klub_away, skor_home, skor_away, tanggal, babak) VALUES (?, ?, ?, ?, ?, ?)');
-            $stmt->execute([$homeId, $awayId, $skorHome, $skorAway, $tanggal, $babak]);
+            $stmt = $pdo->prepare('INSERT INTO pertandingan (id_klub_home, id_klub_away, skor_home, skor_away, tanggal, babak, status_pertandingan, skor_penalti_home, skor_penalti_away) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmt->execute([$homeId, $awayId, $skorHome, $skorAway, $tanggal, $babak, $status, $skorPenaltiHome, $skorPenaltiAway]);
             json_response(201, ['ok' => true, 'id_pertandingan' => (int) $pdo->lastInsertId(), 'overview' => fetch_full_overview($pdo)]);
         }
 
@@ -440,17 +446,23 @@ try {
             $awayId = input_integer($body, 'id_klub_away', 1);
             $skorHome = input_score($body, 'skor_home');
             $skorAway = input_score($body, 'skor_away');
+            $status = array_key_exists('status_pertandingan', $body)
+                ? strtolower(input_string($body, 'status_pertandingan', 20))
+                : (($skorHome !== null && $skorAway !== null) ? 'finished' : 'scheduled');
+            $skorPenaltiHome = input_score($body, 'skor_penalti_home');
+            $skorPenaltiAway = input_score($body, 'skor_penalti_away');
             $tanggal = input_datetime($body, 'tanggal');
             $babak = input_string($body, 'babak', 50);
 
-            if ($homeId === $awayId || (($skorHome === null) !== ($skorAway === null))) {
-                json_error(422, 'Klub harus berbeda dan kedua skor harus diisi bersama atau dikosongkan bersama.');
+            if ($homeId === $awayId) {
+                json_error(422, 'Klub kandang dan tandang harus berbeda.');
             }
+            validate_match_state($status, $skorHome, $skorAway, $skorPenaltiHome, $skorPenaltiAway);
             require_resource_exists($pdo, 'klub', $homeId);
             require_resource_exists($pdo, 'klub', $awayId);
 
-            $stmt = $pdo->prepare('UPDATE pertandingan SET id_klub_home = ?, id_klub_away = ?, skor_home = ?, skor_away = ?, tanggal = ?, babak = ? WHERE id_pertandingan = ?');
-            $stmt->execute([$homeId, $awayId, $skorHome, $skorAway, $tanggal, $babak, $id]);
+            $stmt = $pdo->prepare('UPDATE pertandingan SET id_klub_home = ?, id_klub_away = ?, skor_home = ?, skor_away = ?, tanggal = ?, babak = ?, status_pertandingan = ?, skor_penalti_home = ?, skor_penalti_away = ? WHERE id_pertandingan = ?');
+            $stmt->execute([$homeId, $awayId, $skorHome, $skorAway, $tanggal, $babak, $status, $skorPenaltiHome, $skorPenaltiAway, $id]);
             json_response(200, ['ok' => true, 'overview' => fetch_full_overview($pdo)]);
         }
 
@@ -624,7 +636,7 @@ function recalculate_standings_from_matches(PDO $pdo): void
         $stats[(int) $cid] = ['main' => 0, 'menang' => 0, 'seri' => 0, 'kalah' => 0, 'poin' => 0];
     }
 
-    $matches = $pdo->query('SELECT id_klub_home, id_klub_away, skor_home, skor_away FROM pertandingan WHERE skor_home IS NOT NULL AND skor_away IS NOT NULL')->fetchAll();
+    $matches = $pdo->query("SELECT id_klub_home, id_klub_away, skor_home, skor_away FROM pertandingan WHERE status_pertandingan = 'finished' AND skor_home IS NOT NULL AND skor_away IS NOT NULL")->fetchAll();
     foreach ($matches as $m) {
         $h = (int) $m['id_klub_home'];
         $a = (int) $m['id_klub_away'];
@@ -659,6 +671,36 @@ function recalculate_standings_from_matches(PDO $pdo): void
     ');
     foreach ($stats as $cid => $s) {
         $stmt->execute([$cid, $s['main'], $s['menang'], $s['seri'], $s['kalah'], $s['poin']]);
+    }
+}
+
+function validate_match_state(
+    string $status,
+    ?int $scoreHome,
+    ?int $scoreAway,
+    ?int $penaltyHome,
+    ?int $penaltyAway
+): void {
+    if (!in_array($status, ['scheduled', 'live', 'finished'], true)) {
+        json_error(422, 'Status pertandingan harus scheduled, live, atau finished.');
+    }
+    if (($scoreHome === null) !== ($scoreAway === null)) {
+        json_error(422, 'Kedua skor pertandingan harus diisi bersama atau dikosongkan bersama.');
+    }
+    if (($penaltyHome === null) !== ($penaltyAway === null)) {
+        json_error(422, 'Kedua skor adu penalti harus diisi bersama atau dikosongkan bersama.');
+    }
+    if ($status === 'scheduled' && ($scoreHome !== null || $penaltyHome !== null)) {
+        json_error(422, 'Pertandingan terjadwal tidak boleh memiliki skor.');
+    }
+    if ($status !== 'scheduled' && $scoreHome === null) {
+        json_error(422, 'Pertandingan berlangsung atau selesai harus memiliki kedua skor.');
+    }
+    if ($penaltyHome !== null && $scoreHome !== $scoreAway) {
+        json_error(422, 'Skor adu penalti hanya dapat diisi jika skor pertandingan imbang.');
+    }
+    if ($status === 'finished' && $penaltyHome !== null && $penaltyHome === $penaltyAway) {
+        json_error(422, 'Pertandingan selesai melalui adu penalti harus memiliki pemenang.');
     }
 }
 

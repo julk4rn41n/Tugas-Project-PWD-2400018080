@@ -22,6 +22,8 @@ Login dibatasi maksimal 10 percobaan per 15 menit untuk setiap IP dan identitas 
 - `GET /api/index.php?route=auth/me`
 - CRUD terlindungi JWT untuk `klub`, `pemain`, `pertandingan`, `klasemen`, dan `statistik-pemain`
 
+Pertandingan menerima `status_pertandingan` (`scheduled`, `live`, atau `finished`), `skor_home`/`skor_away`, serta pasangan opsional `skor_penalti_home`/`skor_penalti_away`. Skor reguler wajib untuk status live/finished; skor penalti hanya diterima saat skor reguler imbang. Klasemen menghitung pertandingan berstatus `finished` saja.
+
 Respons menggunakan status HTTP sesuai hasil: 200/201 untuk berhasil, 400 untuk JSON rusak, 401 untuk autentikasi wajib/tidak valid, 403 untuk origin atau role yang tidak diizinkan, 404 untuk endpoint/data yang tidak ditemukan, 409 untuk konflik data, 422 untuk input yang tidak valid, serta 500 untuk kesalahan server.
 
 Pesan validasi dan autentikasi tetap menjelaskan tindakan yang perlu dilakukan. Jika body respons tidak memiliki pesan, antarmuka memakai fallback yang tidak menampilkan teks status seperti `HTTP 400`. Status HTTP tetap digunakan untuk alur aplikasi. Detail exception internal dicatat melalui log server; stack trace tidak dikirim ke klien.

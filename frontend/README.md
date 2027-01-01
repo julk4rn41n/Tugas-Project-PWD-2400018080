@@ -5,6 +5,7 @@ Frontend menggunakan HTML, CSS, dan JavaScript modern dengan Fetch API. Data dip
 ## Fitur M3
 
 - Fetch data overview melalui PHP REST API.
+- Tampilan pertandingan Berlangsung (LIVE) dan hasil adu penalti; data pertandingan diperbarui otomatis tiap 15 detik saat tab aktif.
 - Indikator loading pada ringkasan, klub, pemain, klasemen, jadwal, dan bagan.
 - Pesan error API beserta tombol `Coba Lagi`.
 - Pesan error API tetap memberi arahan yang berguna; fallback tidak menampilkan teks status HTTP mentah.
@@ -48,10 +49,12 @@ Library animasi lokal di `js/vendor/`: GSAP 3.13.0, Motion 12.23.24, dan Lenis 1
 4. Buka tombol login admin, tutup dengan Escape, lalu periksa lock keyboard Tab pada modal.
 5. Hentikan API atau MySQL secara aman di lingkungan lokal, muat ulang halaman, lalu pastikan banner error dan tombol Coba Lagi tampil.
 6. Setelah API aktif kembali, gunakan Coba Lagi dan pastikan data tampil.
-7. Uji lebar 390 px untuk menu mobile.
-8. Saat login admin, pilih gambar logo/foto dan pastikan indikator progres upload tampil hingga selesai.
-9. Gulir halaman untuk memastikan tab navigasi mobile mengikuti bagian aktif dan kartu mendapat efek sorot.
-10. Klik logo klub/foto pemain untuk membuka pratinjau, lalu klik area gelap atau tekan Escape untuk menutupnya.
+7. Di dashboard admin, ubah pertandingan menjadi Berlangsung, masukkan skor (gunakan 0 jika belum ada gol), simpan, lalu pastikan halaman pengunjung menampilkan skor LIVE.
+8. Tandai pertandingan selesai dengan skor reguler imbang dan skor penalti berbeda; pastikan skor penalti serta pemenangnya muncul pada hasil dan bagan gugur.
+9. Uji lebar 390 px untuk menu mobile.
+10. Saat login admin, pilih gambar logo/foto dan pastikan indikator progres upload tampil hingga selesai.
+11. Gulir halaman untuk memastikan tab navigasi mobile mengikuti bagian aktif dan kartu mendapat efek sorot.
+12. Klik logo klub/foto pemain untuk membuka pratinjau, lalu klik area gelap atau tekan Escape untuk menutupnya.
 
 ## Aksesibilitas UI
 

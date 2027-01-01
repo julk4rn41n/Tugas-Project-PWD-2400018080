@@ -56,6 +56,9 @@ CREATE TABLE IF NOT EXISTS pertandingan (
   skor_away INT NULL DEFAULT NULL,
   tanggal DATETIME NOT NULL,
   babak VARCHAR(50) NOT NULL,
+  status_pertandingan VARCHAR(20) NOT NULL DEFAULT 'scheduled',
+  skor_penalti_home INT NULL DEFAULT NULL,
+  skor_penalti_away INT NULL DEFAULT NULL,
   CONSTRAINT fk_pertandingan_home
     FOREIGN KEY (id_klub_home) REFERENCES klub(id_klub)
     ON DELETE CASCADE ON UPDATE CASCADE,

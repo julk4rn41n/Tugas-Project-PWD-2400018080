@@ -132,6 +132,9 @@ function ensure_schema(PDO $pdo): void
             skor_away INT NULL DEFAULT NULL,
             tanggal DATETIME NOT NULL,
             babak VARCHAR(50) NOT NULL,
+            status_pertandingan VARCHAR(20) NOT NULL DEFAULT 'scheduled',
+            skor_penalti_home INT NULL DEFAULT NULL,
+            skor_penalti_away INT NULL DEFAULT NULL,
             CONSTRAINT fk_pertandingan_home
                 FOREIGN KEY (id_klub_home) REFERENCES klub(id_klub)
                 ON DELETE CASCADE ON UPDATE CASCADE,
@@ -168,19 +171,36 @@ function ensure_schema(PDO $pdo): void
     }
 
     $columns = [
-        'email' => "ALTER TABLE admin ADD COLUMN email VARCHAR(255) NULL",
-        'reset_token' => "ALTER TABLE admin ADD COLUMN reset_token VARCHAR(64) NULL",
-        'reset_expires' => "ALTER TABLE admin ADD COLUMN reset_expires DATETIME NULL",
+        ['admin', 'email', "ALTER TABLE admin ADD COLUMN email VARCHAR(255) NULL"],
+        ['admin', 'reset_token', "ALTER TABLE admin ADD COLUMN reset_token VARCHAR(64) NULL"],
+        ['admin', 'reset_expires', "ALTER TABLE admin ADD COLUMN reset_expires DATETIME NULL"],
+        ['pertandingan', 'status_pertandingan', "ALTER TABLE pertandingan ADD COLUMN status_pertandingan VARCHAR(20) NOT NULL DEFAULT 'scheduled'"],
+        ['pertandingan', 'skor_penalti_home', 'ALTER TABLE pertandingan ADD COLUMN skor_penalti_home INT NULL DEFAULT NULL'],
+        ['pertandingan', 'skor_penalti_away', 'ALTER TABLE pertandingan ADD COLUMN skor_penalti_away INT NULL DEFAULT NULL'],
     ];
-    foreach ($columns as $column => $alterSql) {
+    $statusColumnAdded = false;
+    foreach ($columns as [$table, $column, $alterSql]) {
         $exists = $pdo->prepare(
             'SELECT COUNT(*) FROM information_schema.COLUMNS
              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?'
         );
-        $exists->execute(['admin', $column]);
+        $exists->execute([$table, $column]);
         if ((int) $exists->fetchColumn() === 0) {
             $pdo->exec($alterSql);
+            if ($table === 'pertandingan' && $column === 'status_pertandingan') {
+                $statusColumnAdded = true;
+            }
         }
+    }
+
+    if ($statusColumnAdded) {
+        $pdo->exec(
+            "UPDATE pertandingan
+             SET status_pertandingan = 'finished'
+             WHERE status_pertandingan = 'scheduled'
+               AND skor_home IS NOT NULL
+               AND skor_away IS NOT NULL"
+        );
     }
 
     // Akun awal hanya dibuat dari environment, tanpa kredensial bawaan.

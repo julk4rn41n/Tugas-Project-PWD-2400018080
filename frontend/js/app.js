@@ -8,6 +8,7 @@
   const state = {
     loading: true,
     error: "",
+    liveRefreshInFlight: false,
     data: {
       summary: { total_klub: 0, total_pemain: 0, total_pertandingan: 0, total_gol: 0 },
       klub: [],
@@ -55,6 +56,7 @@
     playersGrid: document.getElementById("playersGrid"),
     standingsBody: document.getElementById("standingsBody"),
     topScorersList: document.getElementById("topScorersList"),
+    liveMatchesGrid: document.getElementById("liveMatchesGrid"),
     scheduleGrid: document.getElementById("scheduleGrid"),
     resultsGrid: document.getElementById("resultsGrid"),
     knockoutBracket: document.getElementById("knockoutBracket"),
@@ -272,13 +274,37 @@
     if (state.adminViewOpen) renderAdminWorkspace();
   }
 
+  async function refreshLiveScores() {
+    if (document.hidden || state.loading || state.adminViewOpen || state.liveRefreshInFlight) return;
+    state.liveRefreshInFlight = true;
+    try {
+      const overview = await API.getOverview();
+      if (state.adminViewOpen) return;
+      const shouldRenderAll = Boolean(state.error);
+      state.data = overview;
+      state.error = "";
+      els.connectionBanner.classList.add("hidden");
+      els.connectionBanner.classList.remove("loading");
+      if (shouldRenderAll) renderVisitorViews();
+      else {
+        renderMatches();
+        renderKnockoutBracket();
+      }
+    } catch (_err) {
+      els.connectionBanner.textContent = "Skor belum berhasil diperbarui. Data terakhir tetap ditampilkan.";
+      els.connectionBanner.classList.remove("hidden", "loading");
+    } finally {
+      state.liveRefreshInFlight = false;
+    }
+  }
+
   // =========================================================
   // Visitor Views (8 Fitur Halaman Pengunjung)
   // =========================================================
   function renderVisitorViews() {
     if (state.loading) {
       [els.clubsGrid, els.playersGrid, els.standingsBody, els.topScorersList,
-        els.scheduleGrid, els.resultsGrid, els.knockoutBracket].forEach((element) => {
+        els.liveMatchesGrid, els.scheduleGrid, els.resultsGrid, els.knockoutBracket].forEach((element) => {
         element.setAttribute("aria-busy", "true");
       });
       els.sumKlub.textContent = "...";
@@ -289,6 +315,7 @@
       els.playersGrid.innerHTML = skeletonMarkup("Memuat data pemain...", "player", 3);
       els.standingsBody.innerHTML = `<tr><td colspan="7" class="loading-table" aria-label="Memuat klasemen"><span class="skeleton-line"></span></td></tr>`;
       els.topScorersList.innerHTML = skeletonMarkup("Memuat top skor...", "row", 3);
+      els.liveMatchesGrid.innerHTML = skeletonMarkup("Memuat pertandingan langsung...", "match", 1);
       els.scheduleGrid.innerHTML = skeletonMarkup("Memuat jadwal...", "match", 2);
       els.resultsGrid.innerHTML = skeletonMarkup("Memuat hasil...", "match", 2);
       els.knockoutBracket.innerHTML = skeletonMarkup("Memuat bagan gugur...", "match", 2);
@@ -296,7 +323,7 @@
     }
 
     [els.clubsGrid, els.playersGrid, els.standingsBody, els.topScorersList,
-      els.scheduleGrid, els.resultsGrid, els.knockoutBracket].forEach((element) => {
+      els.liveMatchesGrid, els.scheduleGrid, els.resultsGrid, els.knockoutBracket].forEach((element) => {
       element.setAttribute("aria-busy", "false");
     });
 
@@ -444,41 +471,82 @@
   // 6. Jadwal Pertandingan & 7. Hasil Pertandingan
   function renderMatches() {
     const matches = state.data.pertandingan || [];
-    const upcoming = matches.filter((m) => m.skor_home === null || m.skor_away === null);
-    const finished = matches.filter((m) => m.skor_home !== null && m.skor_away !== null);
+    const live = matches.filter((m) => getMatchStatus(m) === "live");
+    const upcoming = matches.filter((m) => getMatchStatus(m) === "scheduled");
+    const finished = matches.filter((m) => getMatchStatus(m) === "finished");
 
+    els.liveMatchesGrid.innerHTML = live.length
+      ? live.map((m) => renderMatchCard(m)).join("")
+      : `<div class="empty-box">Belum ada pertandingan yang sedang berlangsung.</div>`;
     els.scheduleGrid.innerHTML = upcoming.length
-      ? upcoming.map((m) => renderMatchCard(m, false)).join("")
+      ? upcoming.map((m) => renderMatchCard(m)).join("")
       : `<div class="empty-box">Belum ada jadwal pertandingan yang akan berlangsung.</div>`;
 
     els.resultsGrid.innerHTML = finished.length
-      ? finished.map((m) => renderMatchCard(m, true)).join("")
+      ? finished.map((m) => renderMatchCard(m)).join("")
       : `<div class="empty-box">Belum ada hasil pertandingan yang selesai.</div>`;
   }
 
-  function renderMatchCard(m, isFinished) {
-    const homeWin = isFinished && Number(m.skor_home) > Number(m.skor_away);
-    const awayWin = isFinished && Number(m.skor_away) > Number(m.skor_home);
+  function getMatchStatus(match) {
+    const status = String(match.status_pertandingan || "").toLowerCase();
+    if (["scheduled", "live", "finished"].includes(status)) return status;
+    const hasScore = match.skor_home !== null && match.skor_home !== undefined
+      && match.skor_away !== null && match.skor_away !== undefined;
+    return hasScore ? "finished" : "scheduled";
+  }
+
+  function getMatchStatusLabel(status) {
+    return {
+      scheduled: "Terjadwal",
+      live: "Berlangsung",
+      finished: "Selesai"
+    }[status] || "Terjadwal";
+  }
+
+  function renderMatchCard(m) {
+    const status = getMatchStatus(m);
+    const hasScore = m.skor_home !== null && m.skor_home !== undefined
+      && m.skor_away !== null && m.skor_away !== undefined;
+    const hasPenaltyScore = m.skor_penalti_home !== null && m.skor_penalti_home !== undefined
+      && m.skor_penalti_away !== null && m.skor_penalti_away !== undefined;
+    const penaltyHome = hasPenaltyScore ? Number(m.skor_penalti_home) : null;
+    const penaltyAway = hasPenaltyScore ? Number(m.skor_penalti_away) : null;
+    const penaltyHomeWin = hasPenaltyScore && penaltyHome > penaltyAway;
+    const penaltyAwayWin = hasPenaltyScore && penaltyAway > penaltyHome;
+    const homeWin = status === "finished" && hasScore
+      && (Number(m.skor_home) > Number(m.skor_away) || (Number(m.skor_home) === Number(m.skor_away) && penaltyHomeWin));
+    const awayWin = status === "finished" && hasScore
+      && (Number(m.skor_away) > Number(m.skor_home) || (Number(m.skor_home) === Number(m.skor_away) && penaltyAwayWin));
+    const penaltyResult = hasPenaltyScore
+      ? `<div class="match-penalty">
+          <span>Adu penalti: <strong>${penaltyHome} - ${penaltyAway}</strong></span>
+          ${status === "finished" && (penaltyHomeWin || penaltyAwayWin)
+            ? `<span class="penalty-winner">Menang adu penalti: ${esc(penaltyHomeWin ? m.nama_home : m.nama_away)}</span>`
+            : ""}
+        </div>`
+      : "";
     return `
       <article class="match-card motion-reveal spotlight-card">
         <div class="match-top">
           <span class="badge-stage">${esc(m.babak)}</span>
-          <span>${esc(formatDateTime(m.tanggal))}</span>
+          <span class="match-status match-status-${status}">${esc(getMatchStatusLabel(status))}</span>
         </div>
+        <span class="match-date">${esc(formatDateTime(m.tanggal))}</span>
         <div class="match-row ${homeWin ? "winner" : ""}">
           <div class="team-inline">
             ${renderLogo(m.logo_home, m.nama_home, true)}
             <strong>${esc(m.nama_home)}</strong>
           </div>
-          <span class="match-score">${m.skor_home !== null ? m.skor_home : "-"}</span>
+          <span class="match-score">${hasScore ? m.skor_home : "-"}</span>
         </div>
         <div class="match-row ${awayWin ? "winner" : ""}">
           <div class="team-inline">
             ${renderLogo(m.logo_away, m.nama_away, true)}
             <strong>${esc(m.nama_away)}</strong>
           </div>
-          <span class="match-score">${m.skor_away !== null ? m.skor_away : "-"}</span>
+          <span class="match-score">${hasScore ? m.skor_away : "-"}</span>
         </div>
+        ${penaltyResult}
       </article>
     `;
   }
@@ -520,9 +588,19 @@
             <div class="bracket-matches">
               ${grouped[roundName]
                 .map((m) => {
-                  const done = m.skor_home !== null && m.skor_away !== null;
-                  const hWin = done && Number(m.skor_home) > Number(m.skor_away);
-                  const aWin = done && Number(m.skor_away) > Number(m.skor_home);
+                  const done = m.skor_home !== null && m.skor_home !== undefined
+                    && m.skor_away !== null && m.skor_away !== undefined;
+                  const status = getMatchStatus(m);
+                  const hasPenaltyScore = m.skor_penalti_home !== null && m.skor_penalti_home !== undefined
+                    && m.skor_penalti_away !== null && m.skor_penalti_away !== undefined;
+                  const penaltyHome = hasPenaltyScore ? Number(m.skor_penalti_home) : null;
+                  const penaltyAway = hasPenaltyScore ? Number(m.skor_penalti_away) : null;
+                  const hWin = status === "finished" && done
+                    && (Number(m.skor_home) > Number(m.skor_away)
+                      || (Number(m.skor_home) === Number(m.skor_away) && penaltyHome !== null && penaltyHome > penaltyAway));
+                  const aWin = status === "finished" && done
+                    && (Number(m.skor_away) > Number(m.skor_home)
+                      || (Number(m.skor_home) === Number(m.skor_away) && penaltyAway !== null && penaltyAway > penaltyHome));
                   return `
                   <div class="bracket-match-box">
                     <div class="bracket-team ${hWin ? "win" : ""}">
@@ -533,6 +611,7 @@
                       <div class="team-inline">${renderLogo(m.logo_away, m.nama_away, true)}<span>${esc(m.nama_away)}</span></div>
                       <strong>${m.skor_away !== null ? m.skor_away : "-"}</strong>
                     </div>
+                    ${hasPenaltyScore ? `<div class="bracket-penalty">Adu penalti ${penaltyHome} - ${penaltyAway}</div>` : ""}
                   </div>
                 `;
                 })
@@ -930,9 +1009,22 @@
               <div class="form-group"><label>Klub Tandang (Away)</label><select name="id_klub_away" required>${clubOptionsHtml(item?.id_klub_away || "")}</select></div>
             </div>
             <div class="form-row-2">
-              <div class="form-group"><label>Skor Home (kosongkan jika jadwal)</label><input type="number" name="skor_home" min="0" value="${item?.skor_home ?? ""}" placeholder="Kosong" /></div>
-              <div class="form-group"><label>Skor Away (kosongkan jika jadwal)</label><input type="number" name="skor_away" min="0" value="${item?.skor_away ?? ""}" placeholder="Kosong" /></div>
+              <div class="form-group"><label>Skor Home (isi 0 jika belum mencetak gol)</label><input type="number" name="skor_home" min="0" value="${item?.skor_home ?? ""}" placeholder="Kosong" /></div>
+              <div class="form-group"><label>Skor Away (isi 0 jika belum mencetak gol)</label><input type="number" name="skor_away" min="0" value="${item?.skor_away ?? ""}" placeholder="Kosong" /></div>
             </div>
+            <div class="form-group">
+              <label>Status Pertandingan</label>
+              <select name="status_pertandingan" required>
+                <option value="scheduled" ${getMatchStatus(item || {}) === "scheduled" ? "selected" : ""}>Terjadwal</option>
+                <option value="live" ${getMatchStatus(item || {}) === "live" ? "selected" : ""}>Berlangsung</option>
+                <option value="finished" ${getMatchStatus(item || {}) === "finished" ? "selected" : ""}>Selesai</option>
+              </select>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group"><label>Skor penalti Home</label><input type="number" name="skor_penalti_home" min="0" value="${item?.skor_penalti_home ?? ""}" placeholder="Opsional" /></div>
+              <div class="form-group"><label>Skor penalti Away</label><input type="number" name="skor_penalti_away" min="0" value="${item?.skor_penalti_away ?? ""}" placeholder="Opsional" /></div>
+            </div>
+            <p class="muted-text">Skor penalti hanya diisi saat skor reguler imbang. Tandai pertandingan sebagai Selesai setelah hasil akhir ditetapkan.</p>
             <div class="form-group">
               <label>Tanggal &amp; Waktu Pertandingan</label>
               <input type="datetime-local" name="tanggal" value="${esc(dtVal)}" required />
@@ -959,17 +1051,18 @@
           <h3>Daftar Pertandingan (${state.data.pertandingan.length})</h3>
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th class="text-left">Pertandingan</th><th>Skor</th><th>Babak</th><th>Tanggal</th><th>Aksi</th></tr></thead>
+              <thead><tr><th class="text-left">Pertandingan</th><th>Skor</th><th>Status</th><th>Babak</th><th>Tanggal</th><th>Aksi</th></tr></thead>
               <tbody>
                 ${state.data.pertandingan.length ? state.data.pertandingan.map((m) => `
                   <tr>
                     <td class="text-left"><strong>${esc(m.nama_home)} vs ${esc(m.nama_away)}</strong></td>
-                    <td>${m.skor_home !== null && m.skor_away !== null ? `<strong>${m.skor_home} - ${m.skor_away}</strong>` : `<span class="muted-text">Jadwal</span>`}</td>
+                    <td>${m.skor_home !== null && m.skor_away !== null ? `<strong>${m.skor_home} - ${m.skor_away}</strong>${m.skor_penalti_home !== null && m.skor_penalti_away !== null ? `<br><small class="muted-text">Penalti ${m.skor_penalti_home} - ${m.skor_penalti_away}</small>` : ""}` : `<span class="muted-text">-</span>`}</td>
+                    <td><span class="match-status match-status-${getMatchStatus(m)}">${esc(getMatchStatusLabel(getMatchStatus(m)))}</span></td>
                     <td><span class="badge-stage">${esc(m.babak)}</span></td>
                     <td>${esc(formatDateTime(m.tanggal))}</td>
                     <td><div class="row-actions"><button class="btn-xs" data-edit-match="${m.id_pertandingan}">Edit</button><button class="btn-xs del" data-del-match="${m.id_pertandingan}">Hapus</button></div></td>
                   </tr>
-                `).join("") : `<tr><td colspan="5" style="padding:24px;color:var(--text-muted);">Belum ada jadwal atau hasil pertandingan.</td></tr>`}
+                `).join("") : `<tr><td colspan="6" style="padding:24px;color:var(--text-muted);">Belum ada jadwal atau hasil pertandingan.</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -982,11 +1075,16 @@
       const fd = new FormData(e.target);
       const sh = String(fd.get("skor_home") || "").trim();
       const sa = String(fd.get("skor_away") || "").trim();
+      const sph = String(fd.get("skor_penalti_home") || "").trim();
+      const spa = String(fd.get("skor_penalti_away") || "").trim();
       const payload = {
         id_klub_home: Number(fd.get("id_klub_home")),
         id_klub_away: Number(fd.get("id_klub_away")),
         skor_home: sh === "" ? null : Number(sh),
         skor_away: sa === "" ? null : Number(sa),
+        status_pertandingan: String(fd.get("status_pertandingan") || "scheduled"),
+        skor_penalti_home: sph === "" ? null : Number(sph),
+        skor_penalti_away: spa === "" ? null : Number(spa),
         tanggal: String(fd.get("tanggal")).trim(),
         babak: String(fd.get("babak")).trim()
       };
@@ -1410,6 +1508,10 @@
     updateHeaderAuthUI();
     bindEvents();
     await refreshOverview();
+    window.setInterval(refreshLiveScores, 15000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshLiveScores();
+    });
   }
 
   init();

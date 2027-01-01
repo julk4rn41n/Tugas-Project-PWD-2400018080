@@ -1234,8 +1234,53 @@ html[data-theme="dark"] .hero-action-layer {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   font-size: 0.78rem;
   color: var(--text-muted);
+}
+
+.match-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.match-status-scheduled {
+  background: var(--blue-dim);
+  color: var(--blue);
+}
+
+.match-status-live {
+  border-color: var(--red-dim);
+  background: var(--red-dim);
+  color: var(--red);
+}
+
+.match-status-live::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.match-status-finished {
+  background: var(--accent-dim);
+  color: var(--accent-bright);
+}
+
+.match-date {
+  color: var(--text-muted);
+  font-size: 0.78rem;
 }
 
 .match-row {
@@ -1253,6 +1298,23 @@ html[data-theme="dark"] .hero-action-layer {
   font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: 800;
+}
+
+.match-penalty {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.match-penalty strong,
+.penalty-winner {
+  color: var(--accent-bright);
+  font-weight: 750;
 }
 
 /* Knockout Bracket */
@@ -1285,6 +1347,13 @@ html[data-theme="dark"] .hero-action-layer {
   font-size: 1.05rem;
   font-weight: 800;
   color: var(--accent-bright);
+}
+
+.bracket-penalty {
+  padding: 5px 10px 8px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-align: right;
 }
 
 .bracket-matches {
