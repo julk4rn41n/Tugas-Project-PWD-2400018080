@@ -97,9 +97,11 @@ try {
             $admin = $stmt->fetch();
 
             if (!$admin || !password_verify($password, $admin['password'])) {
+                log_admin_auth_event('admin_login_failure', $accountKey);
                 json_error(401, 'Username atau password salah.');
             }
 
+            log_admin_auth_event('admin_login_success', $accountKey, (int) $admin['id_admin']);
             $token = jwt_create([
                 'id_admin' => (int) $admin['id_admin'],
                 'username' => $admin['username'],
@@ -678,6 +680,27 @@ try {
 } catch (Throwable $e) {
     error_log('Tournament Arena request error: ' . $e->getMessage());
     json_error(500, 'Terjadi kesalahan internal. Silakan coba lagi nanti.');
+}
+
+function log_admin_auth_event(string $event, ?string $accountKey = null, ?int $adminId = null): void
+{
+    $remoteAddress = filter_var($_SERVER['REMOTE_ADDR'] ?? '', FILTER_VALIDATE_IP);
+    $context = [
+        'event' => $event,
+        'timestamp' => gmdate(DATE_ATOM),
+        'remote_addr' => $remoteAddress === false ? 'unknown' : $remoteAddress,
+    ];
+    if ($accountKey !== null) {
+        $context['account_key'] = substr($accountKey, 0, 16);
+    }
+    if ($adminId !== null) {
+        $context['admin_id'] = $adminId;
+    }
+
+    $message = json_encode($context, JSON_UNESCAPED_SLASHES);
+    if ($message === false || !error_log('Tournament Arena auth audit: ' . $message)) {
+        throw new RuntimeException('Gagal menulis audit log autentikasi.');
+    }
 }
 
 function fetch_match_detail(PDO $pdo, int $matchId): array
@@ -1322,7 +1345,17 @@ function enforce_rate_limit(PDO $pdo, string $action, int $maxAttempts, int $win
 
     $stmt = $pdo->prepare('SELECT attempts FROM auth_rate_limits WHERE rate_key = ?');
     $stmt->execute([$key]);
-    if ((int) $stmt->fetchColumn() > $maxAttempts) {
+    $attempts = (int) $stmt->fetchColumn();
+    if ($attempts > $maxAttempts) {
+        if (
+            $attempts === $maxAttempts + 1
+            && in_array($action, ['login', 'login-account'], true)
+        ) {
+            log_admin_auth_event(
+                'admin_login_rate_limited',
+                $action === 'login-account' ? $subject : null
+            );
+        }
         header('Retry-After: ' . $windowSeconds);
         json_error(429, 'Terlalu banyak percobaan. Silakan coba lagi nanti.');
     }

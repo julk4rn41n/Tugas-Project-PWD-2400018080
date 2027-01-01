@@ -12,6 +12,7 @@ PHP REST API menggunakan PDO/MySQL, JWT HS256, prepared statements, dan validasi
 Semua operasi tulis memeriksa JWT admin di server. Role yang ditampilkan di UI bukan pengganti pemeriksaan tersebut.
 
 Login dibatasi maksimal 10 percobaan per 15 menit untuk setiap IP dan identitas username. Identitas username disimpan sebagai HMAC, bukan teks biasa. Jika batas tercapai, API mengembalikan HTTP 429 sampai jendela percobaan berakhir.
+Login admin yang berhasil maupun gagal dicatat sebagai JSON pada PHP/server error log, berisi waktu UTC, IP sumber, dan HMAC identitas akun yang dipotong; password dan username mentah tidak dicatat. Pemblokiran pertama oleh rate limit login pada setiap jendela juga dicatat satu kali agar percobaan berulang tidak membanjiri log. Untuk production, teruskan log server ke penyimpanan terpusat dengan retensi dan alert yang sesuai.
 
 ## API utama
 
@@ -32,7 +33,7 @@ Pesan validasi dan autentikasi tetap menjelaskan tindakan yang perlu dilakukan. 
 
 ## Pengujian Postman
 
-Impor `postman/TournamentArena_M2.postman_collection.json`. Isi `admin_username` dan `admin_password` lewat variabel lokal Postman, lalu jalankan request sesuai urutannya. Collection menguji akses visitor, login admin/JWT, CRUD klub, dan respons 200/201/400/401/403/404/409/422. Request create/update/delete membuat dan menghapus klub uji sendiri; gunakan database pengujian, bukan database produksi.
+Impor `postman/TournamentArena_M2.postman_collection.json`. Isi `admin_username` dan `admin_password` lewat variabel lokal Postman, lalu jalankan request sesuai urutannya. Collection menguji akses visitor dan security headers, login admin/JWT, CRUD klub, serta respons 200/201/400/401/403/404/409/422. Request create/update/delete membuat dan menghapus klub uji sendiri; gunakan database pengujian, bukan database produksi.
 
 Request opsional paling akhir menguji status 500 saat database tidak tersedia. Jalankan hanya terhadap XAMPP atau lingkungan test terisolasi: hentikan MySQL, ubah `simulate_db_failure` menjadi `true`, jalankan request tersebut, lalu hidupkan MySQL kembali dan kembalikan variabel ke `false`. Jangan jalankan simulasi kegagalan ini pada production.
 
