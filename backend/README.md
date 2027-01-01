@@ -44,5 +44,7 @@ Request opsional paling akhir menguji status 500 saat database tidak tersedia. J
 - Skema baru: `database/schema.sql`
 - Migrasi database lama: `database/migrate_production.sql`
 - Uji validasi posisi: `php tests/football_positions_test.php` dari folder `backend/`.
+- Uji pra-launch lokal: `php tests/prelaunch_audit_test.php` dari folder `backend/`.
+- Audit dependency: `php C:\xampp\php\composer.phar audit --locked --format=table` pada lingkungan yang memiliki Composer.
 - Jalankan Composer dari folder `backend/`.
 - Secret dan kredensial harus diberikan melalui environment, bukan dimasukkan ke source atau collection.
