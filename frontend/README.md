@@ -15,6 +15,13 @@ Frontend menggunakan HTML, CSS, dan JavaScript modern dengan Fetch API. Data dip
 - Focus trap pada modal login untuk aksesibilitas keyboard.
 - Timeout 15 detik untuk request JSON dan 30 detik untuk upload.
 - Penanganan gambar yang gagal dimuat.
+- Animasi fade-up dan angka ringkasan, efek sorot kartu, serta highlight judul.
+- Smooth scrolling dan navbar pill di desktop; tab navigasi cepat di mobile.
+- Skeleton shimmer saat data dimuat dan progres upload gambar untuk admin.
+- Klik logo klub/foto pemain untuk memperbesar; klik latar atau tekan Escape untuk menutup.
+- Mode terang/gelap tersedia dari header dan tab mobile, dengan pilihan terakhir tersimpan di browser.
+- Panorama lapangan di latar hero dengan animasi operan, tendangan sudut, penalti, tendangan bebas, dan kick-off.
+- Animasi menghormati pengaturan `prefers-reduced-motion`; GSAP, Motion, dan Lenis disimpan lokal agar tidak perlu melonggarkan CSP.
 
 ## Struktur
 
@@ -24,10 +31,13 @@ frontend/
   css/styles.css
   js/config.js
   js/api.js
+  js/motion-effects.js
   js/app.js
 ```
 
 `api.js` adalah client Fetch API. `app.js` mengelola state, render UI, filter, dashboard admin, serta tampilan loading/error/empty. `config.js` menentukan endpoint API relatif.
+
+Library animasi lokal di `js/vendor/`: GSAP 3.13.0, Motion 12.23.24, dan Lenis 1.1.20. Lisensi Lenis dan Motion disertakan pada folder tersebut; GSAP menggunakan [Standard No-Charge License](https://gsap.com/standard-license/).
 
 ## Pengujian manual
 
@@ -38,6 +48,9 @@ frontend/
 5. Hentikan API atau MySQL secara aman di lingkungan lokal, muat ulang halaman, lalu pastikan banner error dan tombol Coba Lagi tampil.
 6. Setelah API aktif kembali, gunakan Coba Lagi dan pastikan data tampil.
 7. Uji lebar 390 px untuk menu mobile.
+8. Saat login admin, pilih gambar logo/foto dan pastikan indikator progres upload tampil hingga selesai.
+9. Gulir halaman untuk memastikan tab navigasi mobile mengikuti bagian aktif dan kartu mendapat efek sorot.
+10. Klik logo klub/foto pemain untuk membuka pratinjau, lalu klik area gelap atau tekan Escape untuk menutupnya.
 
 ## Aksesibilitas UI
 

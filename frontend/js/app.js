@@ -32,12 +32,14 @@
   const els = {
     mainNav: document.getElementById("mainNav"),
     mobileMenuBtn: document.getElementById("mobileMenuBtn"),
+    mobileTabBar: document.getElementById("mobileTabBar"),
+    themeToggle: document.getElementById("themeToggle"),
+    mobileThemeToggle: document.getElementById("mobileThemeToggle"),
     connectionBanner: document.getElementById("connectionBanner"),
     adminToggleBtn: document.getElementById("adminToggleBtn"),
     adminLogoutBtn: document.getElementById("adminLogoutBtn"),
     adminSection: document.getElementById("adminSection"),
     visitorSection: document.getElementById("visitorSection"),
-    adminUsernameLabel: document.getElementById("adminUsernameLabel"),
     backToVisitorBtn: document.getElementById("backToVisitorBtn"),
     adminTabs: document.getElementById("adminTabs"),
     adminWorkspace: document.getElementById("adminWorkspace"),
@@ -59,6 +61,9 @@
 
     loginModal: document.getElementById("loginModal"),
     closeLoginModal: document.getElementById("closeLoginModal"),
+    imageLightbox: document.getElementById("imageLightbox"),
+    imageLightboxContent: document.getElementById("imageLightboxContent"),
+    closeImageLightbox: document.getElementById("closeImageLightbox"),
     adminLoginForm: document.getElementById("adminLoginForm"),
     loginUsername: document.getElementById("loginUsername"),
     loginPassword: document.getElementById("loginPassword"),
@@ -93,6 +98,88 @@
       .replace(/"/g, "&quot;");
   }
 
+  function applyTheme(theme) {
+    const isDark = theme === "dark";
+    const selectedTheme = isDark ? "dark" : "light";
+    document.documentElement.dataset.theme = selectedTheme;
+    localStorage.setItem("ta_theme", selectedTheme);
+
+    [els.themeToggle, els.mobileThemeToggle].forEach((button) => {
+      button.setAttribute("aria-pressed", String(isDark));
+      button.setAttribute("aria-label", isDark ? "Aktifkan mode terang" : "Aktifkan mode gelap");
+      button.querySelector(".theme-toggle-label").textContent =
+        button === els.themeToggle
+          ? (isDark ? "Mode Terang" : "Mode Gelap")
+          : (isDark ? "Terang" : "Gelap");
+    });
+  }
+
+  function initializeTheme() {
+    applyTheme(localStorage.getItem("ta_theme") === "dark" ? "dark" : "light");
+  }
+
+  function skeletonMarkup(label, type, count) {
+    const items = Array.from({ length: count }, () => `
+      <div class="skeleton-card skeleton-${type}" aria-hidden="true">
+        <span class="skeleton-shape"></span>
+        <span class="skeleton-lines"><i></i><i></i><i></i></span>
+      </div>
+    `).join("");
+    return `<span class="sr-only">${label}</span>${items}`;
+  }
+
+  function animateCounter(element, value) {
+    const target = Number(value) || 0;
+    if (element.dataset.counterTarget === String(target) && element.textContent !== "...") return;
+    element.dataset.counterTarget = String(target);
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      element.textContent = String(target);
+      return;
+    }
+
+    const counter = { value: 0 };
+    if (window.gsap) {
+      window.gsap.to(counter, {
+        value: target,
+        duration: 0.9,
+        ease: "power2.out",
+        onUpdate: () => { element.textContent = String(Math.round(counter.value)); }
+      });
+      return;
+    }
+
+    const start = performance.now();
+    const tick = (now) => {
+      const progress = Math.min((now - start) / 900, 1);
+      element.textContent = String(Math.round(target * (1 - (1 - progress) ** 3)));
+      if (progress < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  function setActiveNavigation(sectionId) {
+    document.querySelectorAll("a.nav-link, a.mobile-tab").forEach((link) => {
+      const active = link.hash === `#${sectionId}`;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+  }
+
+  function updateUploadProgress(fileId, percent, message, failed = false) {
+    const progress = document.getElementById(`${fileId}Progress`);
+    if (!progress) return;
+    const value = Math.max(0, Math.min(100, Math.round(percent)));
+    progress.classList.remove("hidden", "is-error", "is-complete");
+    if (failed) progress.classList.add("is-error");
+    else if (value === 100) progress.classList.add("is-complete");
+    progress.setAttribute("aria-valuenow", String(value));
+    progress.querySelector(".upload-progress-fill").style.width = `${value}%`;
+    progress.querySelector(".upload-progress-value").textContent = `${value}%`;
+    progress.querySelector(".upload-progress-message").textContent = message;
+  }
+
   function showToast(msg) {
     const prev = document.querySelector(".toast");
     if (prev) prev.remove();
@@ -108,7 +195,7 @@
   function renderLogo(logoPath, name, small = false) {
     const cls = small ? "club-logo-sm" : "club-logo";
     if (logoPath) {
-      return `<img src="${esc(API.getAssetUrl(logoPath))}" alt="Logo ${esc(name)}" class="${cls}" />`;
+      return `<img src="${esc(API.getAssetUrl(logoPath))}" alt="Logo ${esc(name)}" class="${cls}" data-image-zoom tabindex="0" role="button" aria-label="Perbesar logo ${esc(name)}" />`;
     }
     const code = (name || "KB").replace(/[^a-zA-Z0-9]/g, "").slice(0, 3).toUpperCase() || "KB";
     return `<span class="${cls}">${esc(code)}</span>`;
@@ -116,7 +203,7 @@
 
   function renderPlayerPhoto(fotoPath, name) {
     if (fotoPath) {
-      return `<img src="${esc(API.getAssetUrl(fotoPath))}" alt="${esc(name)}" class="player-photo" />`;
+      return `<img src="${esc(API.getAssetUrl(fotoPath))}" alt="${esc(name)}" class="player-photo" data-image-zoom tabindex="0" role="button" aria-label="Perbesar foto ${esc(name)}" />`;
     }
     const init = (name || "P")
       .split(" ")
@@ -190,26 +277,35 @@
   // =========================================================
   function renderVisitorViews() {
     if (state.loading) {
+      [els.clubsGrid, els.playersGrid, els.standingsBody, els.topScorersList,
+        els.scheduleGrid, els.resultsGrid, els.knockoutBracket].forEach((element) => {
+        element.setAttribute("aria-busy", "true");
+      });
       els.sumKlub.textContent = "...";
       els.sumPemain.textContent = "...";
       els.sumPertandingan.textContent = "...";
       els.sumGol.textContent = "...";
-      els.clubsGrid.innerHTML = `<div class="empty-box loading-state"><span class="spinner" aria-hidden="true"></span>Memuat data klub...</div>`;
-      els.playersGrid.innerHTML = `<div class="empty-box loading-state"><span class="spinner" aria-hidden="true"></span>Memuat data pemain...</div>`;
-      els.standingsBody.innerHTML = `<tr><td colspan="7" class="loading-table">Memuat klasemen...</td></tr>`;
-      els.topScorersList.innerHTML = `<div class="empty-box loading-state">Memuat top skor...</div>`;
-      els.scheduleGrid.innerHTML = `<div class="empty-box loading-state">Memuat jadwal...</div>`;
-      els.resultsGrid.innerHTML = `<div class="empty-box loading-state">Memuat hasil...</div>`;
-      els.knockoutBracket.innerHTML = `<div class="empty-box loading-state">Memuat bagan gugur...</div>`;
+      els.clubsGrid.innerHTML = skeletonMarkup("Memuat data klub...", "club", 3);
+      els.playersGrid.innerHTML = skeletonMarkup("Memuat data pemain...", "player", 3);
+      els.standingsBody.innerHTML = `<tr><td colspan="7" class="loading-table" aria-label="Memuat klasemen"><span class="skeleton-line"></span></td></tr>`;
+      els.topScorersList.innerHTML = skeletonMarkup("Memuat top skor...", "row", 3);
+      els.scheduleGrid.innerHTML = skeletonMarkup("Memuat jadwal...", "match", 2);
+      els.resultsGrid.innerHTML = skeletonMarkup("Memuat hasil...", "match", 2);
+      els.knockoutBracket.innerHTML = skeletonMarkup("Memuat bagan gugur...", "match", 2);
       return;
     }
 
+    [els.clubsGrid, els.playersGrid, els.standingsBody, els.topScorersList,
+      els.scheduleGrid, els.resultsGrid, els.knockoutBracket].forEach((element) => {
+      element.setAttribute("aria-busy", "false");
+    });
+
     // 1. Beranda Summary
     const s = state.data.summary || {};
-    els.sumKlub.textContent = s.total_klub ?? 0;
-    els.sumPemain.textContent = s.total_pemain ?? 0;
-    els.sumPertandingan.textContent = s.total_pertandingan ?? 0;
-    els.sumGol.textContent = s.total_gol ?? 0;
+    animateCounter(els.sumKlub, s.total_klub);
+    animateCounter(els.sumPemain, s.total_pemain);
+    animateCounter(els.sumPertandingan, s.total_pertandingan);
+    animateCounter(els.sumGol, s.total_gol);
 
     renderClubs();
     populatePlayerClubFilter();
@@ -230,7 +326,7 @@
     els.clubsGrid.innerHTML = clubs
       .map(
         (c) => `
-      <div class="club-card ${String(state.selectedClubFilter) === String(c.id_klub) ? "active" : ""}" data-filter-club="${c.id_klub}">
+      <div class="club-card motion-reveal spotlight-card ${String(state.selectedClubFilter) === String(c.id_klub) ? "active" : ""}" data-filter-club="${c.id_klub}">
         ${renderLogo(c.logo, c.nama_klub)}
         <div>
           <strong>${esc(c.nama_klub)}</strong>
@@ -266,7 +362,7 @@
     els.playersGrid.innerHTML = list
       .map(
         (p) => `
-      <article class="player-card">
+      <article class="player-card motion-reveal spotlight-card">
         ${renderPlayerPhoto(p.foto, p.nama_pemain)}
         <div class="player-info">
           <strong>${esc(p.nama_pemain)}</strong>
@@ -364,7 +460,7 @@
     const homeWin = isFinished && Number(m.skor_home) > Number(m.skor_away);
     const awayWin = isFinished && Number(m.skor_away) > Number(m.skor_home);
     return `
-      <article class="match-card">
+      <article class="match-card motion-reveal spotlight-card">
         <div class="match-top">
           <span class="badge-stage">${esc(m.babak)}</span>
           <span>${esc(formatDateTime(m.tanggal))}</span>
@@ -419,7 +515,7 @@
         ${sortedRounds
           .map(
             (roundName) => `
-          <div class="bracket-round">
+          <div class="bracket-round motion-reveal spotlight-card">
             <div class="bracket-round-title">${esc(roundName)}</div>
             <div class="bracket-matches">
               ${grouped[roundName]
@@ -461,7 +557,6 @@
     if (isLoggedIn()) {
       els.adminToggleBtn.textContent = state.adminViewOpen ? "Halaman Pengunjung" : "Dashboard Admin";
       els.adminLogoutBtn.classList.remove("hidden");
-      els.adminUsernameLabel.textContent = API.getUsername() || "admin";
     } else {
       els.adminToggleBtn.textContent = "Login Admin";
       els.adminLogoutBtn.classList.add("hidden");
@@ -470,6 +565,7 @@
 
   function setAdminView(open) {
     state.adminViewOpen = open && isLoggedIn();
+    document.body.classList.toggle("admin-mode", state.adminViewOpen);
     if (state.adminViewOpen) {
       els.visitorSection.classList.add("hidden");
       els.adminSection.classList.remove("hidden");
@@ -480,7 +576,11 @@
       renderVisitorViews();
     }
     updateHeaderAuthUI();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (window.TALenis) window.TALenis.scrollTo(0);
+    else {
+      const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+      window.scrollTo({ top: 0, behavior });
+    }
   }
 
   function showAuthView(view) {
@@ -500,6 +600,26 @@
 
   function closeLoginModal() {
     els.loginModal.classList.add("hidden");
+  }
+
+  let imageLightboxTrigger = null;
+
+  function openImageLightbox(image) {
+    imageLightboxTrigger = image;
+    els.imageLightboxContent.src = image.currentSrc || image.src;
+    els.imageLightboxContent.alt = image.alt;
+    els.imageLightbox.classList.remove("hidden");
+    document.body.classList.add("lightbox-open");
+    els.closeImageLightbox.focus();
+  }
+
+  function closeImageLightbox() {
+    els.imageLightbox.classList.add("hidden");
+    document.body.classList.remove("lightbox-open");
+    els.imageLightboxContent.removeAttribute("src");
+    els.imageLightboxContent.alt = "";
+    if (imageLightboxTrigger?.isConnected) imageLightboxTrigger.focus();
+    imageLightboxTrigger = null;
   }
 
   async function handleLoginSubmit(e) {
@@ -609,6 +729,11 @@
               <label>Logo Klub (Lokasi file / URL / Upload)</label>
               <input type="text" name="logo" id="klubLogoInput" value="${esc(item?.logo || "")}" placeholder="uploads/logos/... atau upload file" />
               <input type="file" id="klubLogoFile" accept="image/*" style="margin-top:4px;" />
+              <div class="upload-progress hidden" id="klubLogoFileProgress" role="progressbar" aria-label="Progres unggah logo klub" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="upload-progress-track"><span class="upload-progress-fill"></span></div>
+                <span class="upload-progress-value">0%</span>
+                <span class="upload-progress-message" aria-live="polite"></span>
+              </div>
             </div>
             <div style="display:flex;gap:8px;">
               <button type="submit" class="btn btn-accent btn-sm" style="flex:1;">${item ? "Simpan Perubahan" : "Simpan Klub"}</button>
@@ -640,11 +765,16 @@
     document.getElementById("klubLogoFile").addEventListener("change", async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
+      updateUploadProgress("klubLogoFile", 0, "Menyiapkan unggahan...");
       try {
-        const path = await API.uploadImage(f, "logo");
+        const path = await API.uploadImage(f, "logo", (percent) => {
+          updateUploadProgress("klubLogoFile", percent, "Mengunggah logo klub...");
+        });
         document.getElementById("klubLogoInput").value = path;
+        updateUploadProgress("klubLogoFile", 100, "Unggah selesai.");
         showToast("Logo klub berhasil diunggah.");
       } catch (err) {
+        updateUploadProgress("klubLogoFile", 0, err.message || "Unggah gagal.", true);
         handleApiError(err);
       }
     });
@@ -707,6 +837,11 @@
               <label>Foto Pemain (Lokasi file / URL / Upload)</label>
               <input type="text" name="foto" id="pemainFotoInput" value="${esc(item?.foto || "")}" placeholder="uploads/players/... atau upload file" />
               <input type="file" id="pemainFotoFile" accept="image/*" style="margin-top:4px;" />
+              <div class="upload-progress hidden" id="pemainFotoFileProgress" role="progressbar" aria-label="Progres unggah foto pemain" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="upload-progress-track"><span class="upload-progress-fill"></span></div>
+                <span class="upload-progress-value">0%</span>
+                <span class="upload-progress-message" aria-live="polite"></span>
+              </div>
             </div>
             <div style="display:flex;gap:8px;">
               <button type="submit" class="btn btn-accent btn-sm" style="flex:1;">${item ? "Simpan Perubahan" : "Simpan Pemain"}</button>
@@ -740,11 +875,16 @@
     document.getElementById("pemainFotoFile").addEventListener("change", async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
+      updateUploadProgress("pemainFotoFile", 0, "Menyiapkan unggahan...");
       try {
-        const path = await API.uploadImage(f, "player");
+        const path = await API.uploadImage(f, "player", (percent) => {
+          updateUploadProgress("pemainFotoFile", percent, "Mengunggah foto pemain...");
+        });
         document.getElementById("pemainFotoInput").value = path;
+        updateUploadProgress("pemainFotoFile", 100, "Unggah selesai.");
         showToast("Foto pemain berhasil diunggah.");
       } catch (err) {
+        updateUploadProgress("pemainFotoFile", 0, err.message || "Unggah gagal.", true);
         handleApiError(err);
       }
     });
@@ -1040,15 +1180,78 @@
       els.mobileMenuBtn.setAttribute("aria-expanded", String(open));
     });
 
+    const toggleTheme = () => {
+      applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+    };
+    els.themeToggle.addEventListener("click", toggleTheme);
+    els.mobileThemeToggle.addEventListener("click", toggleTheme);
+
+    if (window.Lenis && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      window.TALenis = new window.Lenis({ autoRaf: true, anchors: true });
+    }
+
+    if ("IntersectionObserver" in window) {
+      const sectionObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) setActiveNavigation(entry.target.id);
+        });
+      }, { rootMargin: "-24% 0px -66% 0px" });
+      document.querySelectorAll("#visitorSection section[id]").forEach((section) => {
+        sectionObserver.observe(section);
+      });
+    }
+
+    document.addEventListener("pointermove", (event) => {
+      const card = event.target.closest?.(".spotlight-card");
+      if (!card) return;
+      const bounds = card.getBoundingClientRect();
+      card.style.setProperty("--spotlight-x", `${event.clientX - bounds.left}px`);
+      card.style.setProperty("--spotlight-y", `${event.clientY - bounds.top}px`);
+    }, { passive: true });
+
     document.addEventListener("error", (event) => {
       const image = event.target;
       if (!(image instanceof HTMLImageElement)) return;
       if (image.dataset.fallbackApplied === "true") return;
       image.dataset.fallbackApplied = "true";
       image.alt = "Gambar tidak tersedia";
+      image.removeAttribute("data-image-zoom");
+      image.removeAttribute("tabindex");
+      image.removeAttribute("role");
       image.style.objectFit = "contain";
       image.style.visibility = "hidden";
     }, true);
+
+    document.addEventListener("click", (event) => {
+      const image = event.target.closest?.("img[data-image-zoom]");
+      if (!image) return;
+      event.preventDefault();
+      event.stopPropagation();
+      openImageLightbox(image);
+    }, true);
+
+    document.addEventListener("keydown", (event) => {
+      if (els.imageLightbox.classList.contains("hidden")) {
+        const image = event.target.closest?.("img[data-image-zoom]");
+        if (image && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          openImageLightbox(image);
+        }
+        return;
+      }
+
+      if (event.key === "Escape") {
+        closeImageLightbox();
+      } else if (event.key === "Tab") {
+        event.preventDefault();
+        els.closeImageLightbox.focus();
+      }
+    });
+
+    els.closeImageLightbox.addEventListener("click", closeImageLightbox);
+    els.imageLightbox.addEventListener("click", (event) => {
+      if (event.target === els.imageLightbox) closeImageLightbox();
+    });
 
     els.mainNav.addEventListener("click", (e) => {
       const link = e.target.closest(".nav-link");
@@ -1056,6 +1259,15 @@
       if (state.adminViewOpen) setAdminView(false);
       els.mainNav.querySelectorAll(".nav-link").forEach((a) => a.classList.remove("active"));
       link.classList.add("active");
+      els.mainNav.classList.remove("open");
+      els.mobileMenuBtn.setAttribute("aria-expanded", "false");
+      setActiveNavigation(link.hash.slice(1));
+    });
+
+    els.mobileTabBar.addEventListener("click", (event) => {
+      const link = event.target.closest("a.mobile-tab");
+      if (!link) return;
+      setActiveNavigation(link.hash.slice(1));
       els.mainNav.classList.remove("open");
       els.mobileMenuBtn.setAttribute("aria-expanded", "false");
     });
@@ -1187,6 +1399,7 @@
   }
 
   async function init() {
+    initializeTheme();
     if (isLoggedIn()) {
       try {
         await API.checkSession();

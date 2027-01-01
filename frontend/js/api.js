@@ -72,36 +72,51 @@ window.TournamentAPI = (function () {
     }
   }
 
-  async function uploadImage(file, type) {
+  function uploadImage(file, type, onProgress = () => {}) {
     const token = getToken();
     const formData = new FormData();
     formData.append("file", file);
     formData.append("type", type);
 
-    const controller = typeof AbortController === "undefined" ? null : new AbortController();
-    const timeoutId = controller ? setTimeout(() => controller.abort(), 30000) : null;
-    try {
-      const res = await fetch(`${API_BASE}?route=upload`, {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: formData,
-        signal: controller ? controller.signal : undefined
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${API_BASE}?route=upload`);
+      xhr.timeout = 30000;
+      if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+
+      xhr.upload.addEventListener("progress", (event) => {
+        if (event.lengthComputable) onProgress((event.loaded / event.total) * 100);
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const err = new Error(data.error || `Upload gagal (${res.status})`);
-        err.status = res.status;
-        throw err;
-      }
-      return data.path;
-    } catch (err) {
-      if (err && err.name === "AbortError") {
-        throw Object.assign(new Error("Unggah gambar melewati batas waktu 30 detik."), { status: 408 });
-      }
-      throw err;
-    } finally {
-      if (timeoutId) clearTimeout(timeoutId);
-    }
+
+      xhr.addEventListener("load", () => {
+        let data;
+        try {
+          data = JSON.parse(xhr.responseText || "{}");
+        } catch (_err) {
+          reject(Object.assign(new Error("Respons server upload tidak valid."), { status: xhr.status }));
+          return;
+        }
+        if (xhr.status < 200 || xhr.status >= 300) {
+          reject(Object.assign(new Error(data.error || `Upload gagal (${xhr.status})`), { status: xhr.status }));
+          return;
+        }
+        if (!data.path) {
+          reject(Object.assign(new Error(data.error || "Server tidak mengembalikan lokasi file."), { status: xhr.status }));
+          return;
+        }
+        resolve(data.path);
+      });
+      xhr.addEventListener("timeout", () => {
+        reject(Object.assign(new Error("Unggah gambar melewati batas waktu 30 detik."), { status: 408 }));
+      });
+      xhr.addEventListener("error", () => {
+        reject(new Error("Gagal terhubung ke server saat mengunggah gambar."));
+      });
+      xhr.addEventListener("abort", () => {
+        reject(Object.assign(new Error("Unggah gambar dibatalkan."), { status: 408 }));
+      });
+      xhr.send(formData);
+    });
   }
 
   return {

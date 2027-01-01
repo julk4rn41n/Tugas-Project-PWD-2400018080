@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -19,7 +19,7 @@
         <span class="brand-text">TOURNAMENT <strong>ARENA</strong></span>
       </a>
 
-      <nav class="main-nav" id="mainNav" aria-label="Navigasi Pengunjung">
+      <nav class="main-nav floating-pill-nav" id="mainNav" aria-label="Navigasi Pengunjung">
         <a href="#beranda" class="nav-link active">Beranda</a>
         <a href="#klub" class="nav-link">Daftar Klub</a>
         <a href="#pemain" class="nav-link">Profil Pemain</a>
@@ -33,6 +33,11 @@
       <div class="header-actions">
         <button class="btn btn-sm btn-accent" id="adminToggleBtn" type="button">Login Admin</button>
         <button class="btn btn-sm btn-ghost hidden" id="adminLogoutBtn" type="button">Keluar</button>
+        <button class="btn btn-sm btn-outline theme-toggle" id="themeToggle" type="button" aria-label="Aktifkan mode gelap" aria-pressed="false">
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z" /></svg>
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
+          <span class="theme-toggle-label">Mode Gelap</span>
+        </button>
         <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Buka menu navigasi" aria-expanded="false" type="button">
           <span></span><span></span><span></span>
         </button>
@@ -52,9 +57,6 @@
         <div>
           <span class="eyebrow">DASHBOARD ADMINISTRATOR • AUTENTIKASI JWT</span>
           <h1 class="page-title">Pengelolaan Data Turnamen</h1>
-          <p class="muted-text">
-            Sesi aktif: <strong id="adminUsernameLabel">-</strong> • Token Bearer aktif &amp; divalidasi oleh PHP REST API.
-          </p>
         </div>
         <div class="admin-header-actions">
           <button class="btn btn-outline btn-sm" id="backToVisitorBtn" type="button">Lihat Halaman Pengunjung</button>
@@ -79,44 +81,108 @@
   <main id="visitorSection">
     <!-- 1. Beranda -->
     <section class="hero-section" id="beranda">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <span class="badge-pill">SISTEM INFORMASI TURNAMEN</span>
-          <h1 class="hero-title">Tournament Arena</h1>
-          <p class="hero-subtitle">
-            Pusat informasi turnamen sepak bola lengkap: daftar klub peserta, profil pemain, klasemen poin, top skor, jadwal, hasil pertandingan, hingga bagan sistem gugur menuju final.
-          </p>
-          <div class="hero-cta">
-            <a href="#jadwal" class="btn btn-accent">Lihat Jadwal</a>
-            <a href="#bagan" class="btn btn-outline">Bagan Sistem Gugur</a>
+      <div class="container">
+        <div class="hero-grid">
+          <div class="hero-copy motion-reveal">
+            <span class="badge-pill">SISTEM INFORMASI TURNAMEN</span>
+            <h1 class="hero-title">Tournament <span class="text-highlight">Arena</span></h1>
+            <div class="hero-cta">
+              <a href="#jadwal" class="btn btn-accent">Lihat Jadwal</a>
+              <a href="#bagan" class="btn btn-outline">Bagan Sistem Gugur</a>
+            </div>
+          </div>
+
+          <div class="summary-grid" id="summaryCards">
+            <div class="summary-card spotlight-card motion-reveal">
+              <span>Klub Peserta</span>
+              <strong id="sumKlub">0</strong>
+            </div>
+            <div class="summary-card spotlight-card motion-reveal">
+              <span>Pemain Terdaftar</span>
+              <strong id="sumPemain">0</strong>
+            </div>
+            <div class="summary-card spotlight-card motion-reveal">
+              <span>Total Pertandingan</span>
+              <strong id="sumPertandingan">0</strong>
+            </div>
+            <div class="summary-card spotlight-card motion-reveal">
+              <span>Total Gol</span>
+              <strong id="sumGol">0</strong>
+            </div>
           </div>
         </div>
 
-        <div class="summary-grid" id="summaryCards">
-          <div class="summary-card">
-            <span>Klub Peserta</span>
-            <strong id="sumKlub">0</strong>
-          </div>
-          <div class="summary-card">
-            <span>Pemain Terdaftar</span>
-            <strong id="sumPemain">0</strong>
-          </div>
-          <div class="summary-card">
-            <span>Total Pertandingan</span>
-            <strong id="sumPertandingan">0</strong>
-          </div>
-          <div class="summary-card">
-            <span>Total Gol</span>
-            <strong id="sumGol">0</strong>
-          </div>
-        </div>
+        <svg class="action-defs" aria-hidden="true" focusable="false">
+          <defs>
+            <g id="football-player">
+              <circle class="scene-player-head" cx="0" cy="-14" r="5" />
+              <path class="scene-player-body" d="M-6-8Q0-12 6-8L8 4H-8Z" />
+              <path class="scene-player-limbs" d="M-5-5-12 1M5-5l7 6M-5 4l-5 12M5 4l5 12" />
+            </g>
+            <g id="football-ball">
+              <circle class="scene-ball-shell" r="6" />
+              <path class="scene-ball-seams" d="m0-3 3 2-1 4h-4l-1-4zm-3 2-2-1m8 1 2-1m-7 4-1 3m5-3 1 3" />
+            </g>
+          </defs>
+        </svg>
+      </div>
+
+      <div class="hero-action-layer" aria-hidden="true">
+        <svg class="hero-action-scene" viewBox="0 0 1000 240" preserveAspectRatio="xMidYMax slice" focusable="false">
+          <defs>
+            <radialGradient id="hero-stadium-glow">
+              <stop class="hero-glow-core" offset="0" />
+              <stop class="hero-glow-edge" offset="1" />
+            </radialGradient>
+            <linearGradient id="hero-stadium-beam" x1="0" y1="0" x2="0.5" y2="1">
+              <stop class="hero-beam-start" offset="0" />
+              <stop class="hero-beam-end" offset="1" />
+            </linearGradient>
+          </defs>
+          <ellipse class="hero-stadium-glow" cx="95" cy="225" rx="250" ry="140" />
+          <ellipse class="hero-stadium-glow" cx="900" cy="220" rx="280" ry="150" />
+          <path class="hero-stadium-beam" d="M0 0h105L355 220H190zM895 0h105L810 220H645z" />
+          <path class="hero-pitch" d="M0 122Q500 56 1000 122v118H0z" />
+          <path class="hero-pitch-marking" d="M0 122Q500 56 1000 122M0 145Q500 83 1000 145M0 238h1000M500 89v151m-18-1a18 18 0 1 0 36 0m-286-87h-58v66m634-66h58v66" />
+
+          <path class="scene-flight" d="M75 166Q115 125 165 151" />
+          <use href="#football-player" class="scene-player scene-player-pass" transform="translate(52 207) scale(1.35)" />
+          <use href="#football-player" class="scene-player player-blue scene-player-receive" transform="translate(175 194) scale(-1.28 1.28)" />
+          <use href="#football-ball" class="scene-ball scene-ball-pass" transform="translate(88 158)" />
+
+          <path class="scene-flight" d="M241 165Q290 103 351 127" />
+          <path class="hero-scene-flag" d="M224 165v43m0-43 20 7-20 7" />
+          <use href="#football-player" class="scene-player scene-player-kicker scene-player-corner" transform="translate(255 210) scale(1.3)" />
+          <use href="#football-ball" class="scene-ball scene-ball-corner" transform="translate(240 165)" />
+          <path class="hero-scene-goal" d="M351 104h38v65h-38zm10 0v65m10-65v65m10-65v65m10-53h-38m38 18h-38m38 18h-38" />
+
+          <path class="scene-flight" d="M476 169Q528 112 577 135" />
+          <use href="#football-player" class="scene-player scene-player-kicker scene-player-penalty" transform="translate(472 210) scale(1.32)" />
+          <use href="#football-player" class="scene-player player-blue scene-keeper" transform="translate(573 181) scale(1.15)" />
+          <use href="#football-ball" class="scene-ball scene-ball-penalty" transform="translate(492 168)" />
+          <path class="hero-scene-goal" d="M565 100h48v82h-48zm10 0v82m10-82v82m10-82v82m10-70h-48m48 22h-48m48 22h-48m48 22h-48" />
+
+          <path class="scene-flight" d="M668 171Q727 93 795 119" />
+          <use href="#football-player" class="scene-player scene-player-kicker scene-player-free" transform="translate(661 211) scale(1.3)" />
+          <use href="#football-player" class="scene-player player-blue scene-player-wall" transform="translate(725 195) scale(1.05)" />
+          <use href="#football-player" class="scene-player player-blue scene-player-wall" transform="translate(747 195) scale(1.05)" />
+          <use href="#football-player" class="scene-player player-blue scene-player-wall" transform="translate(769 195) scale(1.05)" />
+          <use href="#football-ball" class="scene-ball scene-ball-free" transform="translate(680 169)" />
+          <path class="hero-scene-goal" d="M795 100h42v72h-42zm10 0v72m10-72v72m10-72v72m12-60h-42m42 20h-42m42 20h-42m42 20h-42" />
+
+          <path class="hero-pitch-marking" d="M867 97a38 38 0 1 0 0 76 38 38 0 0 0 0-76" />
+          <path class="scene-flight" d="M873 161q30-20 68-7" />
+          <use href="#football-player" class="scene-player scene-player-kicker scene-player-kickoff" transform="translate(859 204) scale(1.28)" />
+          <use href="#football-player" class="scene-player player-blue scene-player-receive" transform="translate(932 204) scale(-1.24 1.24)" />
+          <use href="#football-ball" class="scene-ball scene-ball-kickoff" transform="translate(882 159)" />
+        </svg>
       </div>
     </section>
 
     <!-- 2. Daftar Klub -->
     <section class="section" id="klub">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head motion-reveal">
           <div>
             <span class="eyebrow">PESERTA TURNAMEN</span>
             <h2 class="section-title">Daftar Klub</h2>
@@ -130,7 +196,7 @@
     <!-- 3. Profil Pemain -->
     <section class="section section-alt" id="pemain">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head motion-reveal">
           <div>
             <span class="eyebrow">SKUAD PESERTA</span>
             <h2 class="section-title">Profil Pemain</h2>
@@ -156,7 +222,7 @@
     <section class="section" id="klasemen">
       <div class="container two-col-grid">
         <div>
-          <div class="section-head compact">
+          <div class="section-head compact motion-reveal">
             <div>
               <span class="eyebrow">PEROLEHAN POIN</span>
               <h2 class="section-title">Klasemen Turnamen</h2>
@@ -181,7 +247,7 @@
         </div>
 
         <aside id="top-skor">
-          <div class="section-head compact">
+          <div class="section-head compact motion-reveal">
             <div>
               <span class="eyebrow">STATISTIK GOL</span>
               <h2 class="section-title">Top Skor</h2>
@@ -195,7 +261,7 @@
     <!-- 6. Jadwal Pertandingan & 7. Hasil Pertandingan -->
     <section class="section section-alt" id="jadwal">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head motion-reveal">
           <div>
             <span class="eyebrow">AGENDA LAGA</span>
             <h2 class="section-title">Jadwal Pertandingan</h2>
@@ -204,7 +270,7 @@
         </div>
         <div class="matches-grid" id="scheduleGrid"></div>
 
-        <div class="section-head" id="hasil" style="margin-top:48px;">
+        <div class="section-head motion-reveal" id="hasil" style="margin-top:48px;">
           <div>
             <span class="eyebrow">SKOR AKHIR</span>
             <h2 class="section-title">Hasil Pertandingan</h2>
@@ -218,7 +284,7 @@
     <!-- 8. Bagan Sistem Gugur -->
     <section class="section" id="bagan">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head motion-reveal">
           <div>
             <span class="eyebrow">FASE KNOCKOUT</span>
             <h2 class="section-title">Bagan Sistem Gugur</h2>
@@ -230,10 +296,37 @@
     </section>
   </main>
 
+  <nav class="mobile-tab-bar" id="mobileTabBar" aria-label="Navigasi cepat">
+    <a class="mobile-tab active" href="#beranda" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" /></svg>
+      <span>Beranda</span>
+    </a>
+    <a class="mobile-tab" href="#klub">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m12 7 3 2v4l-3 2-3-2V9z" /></svg>
+      <span>Klub</span>
+    </a>
+    <a class="mobile-tab" href="#klasemen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m8 10V5m8 14v-7M2 21h20" /></svg>
+      <span>Klasemen</span>
+    </a>
+    <a class="mobile-tab" href="#jadwal">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>
+      <span>Jadwal</span>
+    </a>
+    <a class="mobile-tab" href="#bagan">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v4H6zM14 16h4v4h-4zM8 8v4h8v4" /></svg>
+      <span>Bagan</span>
+    </a>
+    <button class="mobile-tab mobile-theme-toggle" id="mobileThemeToggle" type="button" aria-label="Aktifkan mode gelap" aria-pressed="false">
+      <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z" /></svg>
+      <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
+      <span class="theme-toggle-label">Gelap</span>
+    </button>
+  </nav>
+
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span><strong>Tournament Arena</strong> — HTML, CSS, JavaScript (Fetch API), PHP REST API, JWT &amp; MySQL.</span>
-      <span>Rancangan Sistem &amp; ERD • Julkarnain_2400018080_B</span>
+      <strong>Tournament Arena</strong>
     </div>
   </footer>
 
@@ -308,8 +401,17 @@
     </div>
   </div>
 
-  <script src="js/config.js"></script>
-  <script src="js/api.js"></script>
-  <script src="js/app.js"></script>
+  <div class="image-lightbox hidden" id="imageLightbox" role="dialog" aria-modal="true" aria-label="Pratinjau gambar">
+    <button class="image-lightbox-close" id="closeImageLightbox" type="button" aria-label="Tutup gambar">&times;</button>
+    <img id="imageLightboxContent" alt="" />
+  </div>
+
+  <script defer src="js/vendor/gsap.min.js"></script>
+  <script defer src="js/vendor/motion.js"></script>
+  <script defer src="js/vendor/lenis.min.js"></script>
+  <script defer src="js/config.js"></script>
+  <script defer src="js/api.js"></script>
+  <script defer src="js/motion-effects.js"></script>
+  <script defer src="js/app.js"></script>
 </body>
 </html>
