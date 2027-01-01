@@ -60,7 +60,6 @@
     matchDetailRequest: 0,
     matchDetail: null,
     data: {
-      summary: { total_klub: 0, total_pemain: 0, total_pertandingan: 0, total_gol: 0 },
       klub: [],
       pemain: [],
       pertandingan: [],
@@ -94,11 +93,6 @@
     backToVisitorBtn: document.getElementById("backToVisitorBtn"),
     adminTabs: document.getElementById("adminTabs"),
     adminWorkspace: document.getElementById("adminWorkspace"),
-
-    sumKlub: document.getElementById("sumKlub"),
-    sumPemain: document.getElementById("sumPemain"),
-    sumPertandingan: document.getElementById("sumPertandingan"),
-    sumGol: document.getElementById("sumGol"),
 
     clubsGrid: document.getElementById("clubsGrid"),
     playerClubFilter: document.getElementById("playerClubFilter"),
@@ -187,36 +181,6 @@
       </div>
     `).join("");
     return `<span class="sr-only">${label}</span>${items}`;
-  }
-
-  function animateCounter(element, value) {
-    const target = Number(value) || 0;
-    if (element.dataset.counterTarget === String(target) && element.textContent !== "...") return;
-    element.dataset.counterTarget = String(target);
-
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      element.textContent = String(target);
-      return;
-    }
-
-    const counter = { value: 0 };
-    if (window.gsap) {
-      window.gsap.to(counter, {
-        value: target,
-        duration: 0.9,
-        ease: "power2.out",
-        onUpdate: () => { element.textContent = String(Math.round(counter.value)); }
-      });
-      return;
-    }
-
-    const start = performance.now();
-    const tick = (now) => {
-      const progress = Math.min((now - start) / 900, 1);
-      element.textContent = String(Math.round(target * (1 - (1 - progress) ** 3)));
-      if (progress < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
   }
 
   function setActiveNavigation(sectionId) {
@@ -387,8 +351,10 @@
         }
       }
     } catch (_err) {
-      els.connectionBanner.textContent = "Skor belum berhasil diperbarui. Data terakhir tetap ditampilkan.";
-      els.connectionBanner.classList.remove("hidden", "loading");
+      if (!state.error) {
+        els.connectionBanner.textContent = "Skor belum berhasil diperbarui. Data terakhir tetap ditampilkan.";
+        els.connectionBanner.classList.remove("hidden", "loading");
+      }
     } finally {
       state.liveRefreshInFlight = false;
     }
@@ -403,10 +369,6 @@
         els.liveMatchesGrid, els.scheduleGrid, els.resultsGrid, els.knockoutBracket].forEach((element) => {
         element.setAttribute("aria-busy", "true");
       });
-      els.sumKlub.textContent = "...";
-      els.sumPemain.textContent = "...";
-      els.sumPertandingan.textContent = "...";
-      els.sumGol.textContent = "...";
       els.clubsGrid.innerHTML = skeletonMarkup("Memuat data klub...", "club", 3);
       els.playersGrid.innerHTML = skeletonMarkup("Memuat data pemain...", "player", 3);
       els.standingsBody.innerHTML = `<tr><td colspan="7" class="loading-table" aria-label="Memuat klasemen"><span class="skeleton-line"></span></td></tr>`;
@@ -422,13 +384,6 @@
       els.liveMatchesGrid, els.scheduleGrid, els.resultsGrid, els.knockoutBracket].forEach((element) => {
       element.setAttribute("aria-busy", "false");
     });
-
-    // 1. Beranda Summary
-    const s = state.data.summary || {};
-    animateCounter(els.sumKlub, s.total_klub);
-    animateCounter(els.sumPemain, s.total_pemain);
-    animateCounter(els.sumPertandingan, s.total_pertandingan);
-    animateCounter(els.sumGol, s.total_gol);
 
     renderClubs();
     populatePlayerClubFilter();
@@ -1135,7 +1090,6 @@
           state.data = response.overview;
           renderPlayers();
           renderTopScorers();
-          animateCounter(els.sumGol, state.data.summary.total_gol);
           renderMatchDetail(response.detail);
           renderMatches();
           renderKnockoutBracket();
@@ -1154,7 +1108,6 @@
           state.data = response.overview;
           renderPlayers();
           renderTopScorers();
-          animateCounter(els.sumGol, state.data.summary.total_gol);
           renderMatchDetail(response.detail);
           renderMatches();
           renderKnockoutBracket();

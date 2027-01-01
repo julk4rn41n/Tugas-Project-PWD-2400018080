@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tournament Arena — Sistem Informasi Turnamen Sepak Bola</title>
+  <title>Tournament Arena: Sistem Informasi Turnamen Sepak Bola</title>
   <meta name="description" content="Tournament Arena: Portal informasi turnamen sepak bola, daftar klub, profil pemain, klasemen, top skor, jadwal, hasil pertandingan, bagan sistem gugur, dan dashboard admin JWT." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -54,7 +54,6 @@
     <div class="container">
       <div class="admin-header">
         <div>
-          <span class="eyebrow">DASHBOARD ADMINISTRATOR</span>
           <h1 class="page-title">Pengelolaan Data Turnamen</h1>
         </div>
         <div class="admin-header-actions">
@@ -82,108 +81,46 @@
     <section class="hero-section" id="beranda">
       <div class="container">
         <div class="hero-grid">
-          <div class="hero-copy motion-reveal">
-            <span class="badge-pill">SISTEM INFORMASI TURNAMEN</span>
-            <h1 class="hero-title">Tournament <span class="text-highlight">Arena</span></h1>
+          <div class="hero-copy">
+            <h1 class="hero-title">Tournament Arena</h1>
             <div class="hero-cta">
               <a href="#jadwal" class="btn btn-accent">Lihat Jadwal</a>
               <a href="#bagan" class="btn btn-outline">Bagan Sistem Gugur</a>
             </div>
           </div>
 
-          <div class="summary-grid" id="summaryCards">
-            <div class="summary-card spotlight-card motion-reveal">
-              <span>Klub Peserta</span>
-              <strong id="sumKlub">0</strong>
-            </div>
-            <div class="summary-card spotlight-card motion-reveal">
-              <span>Pemain Terdaftar</span>
-              <strong id="sumPemain">0</strong>
-            </div>
-            <div class="summary-card spotlight-card motion-reveal">
-              <span>Total Pertandingan</span>
-              <strong id="sumPertandingan">0</strong>
-            </div>
-            <div class="summary-card spotlight-card motion-reveal">
-              <span>Total Gol</span>
-              <strong id="sumGol">0</strong>
-            </div>
-          </div>
         </div>
-
-        <svg class="action-defs" aria-hidden="true" focusable="false">
-          <defs>
-            <g id="football-player">
-              <circle class="scene-player-head" cx="0" cy="-14" r="5" />
-              <path class="scene-player-body" d="M-6-8Q0-12 6-8L8 4H-8Z" />
-              <path class="scene-player-limbs" d="M-5-5-12 1M5-5l7 6M-5 4l-5 12M5 4l5 12" />
-            </g>
-            <g id="football-ball">
-              <circle class="scene-ball-shell" r="6" />
-              <path class="scene-ball-seams" d="m0-3 3 2-1 4h-4l-1-4zm-3 2-2-1m8 1 2-1m-7 4-1 3m5-3 1 3" />
-            </g>
-          </defs>
-        </svg>
-      </div>
-
-      <div class="hero-action-layer" aria-hidden="true">
-        <svg class="hero-action-scene" viewBox="0 0 1000 240" preserveAspectRatio="xMidYMax slice" focusable="false">
-          <defs>
-            <radialGradient id="hero-stadium-glow">
-              <stop class="hero-glow-core" offset="0" />
-              <stop class="hero-glow-edge" offset="1" />
-            </radialGradient>
-            <linearGradient id="hero-stadium-beam" x1="0" y1="0" x2="0.5" y2="1">
-              <stop class="hero-beam-start" offset="0" />
-              <stop class="hero-beam-end" offset="1" />
-            </linearGradient>
-          </defs>
-          <ellipse class="hero-stadium-glow" cx="95" cy="225" rx="250" ry="140" />
-          <ellipse class="hero-stadium-glow" cx="900" cy="220" rx="280" ry="150" />
-          <path class="hero-stadium-beam" d="M0 0h105L355 220H190zM895 0h105L810 220H645z" />
-          <path class="hero-pitch" d="M0 122Q500 56 1000 122v118H0z" />
-          <path class="hero-pitch-marking" d="M0 122Q500 56 1000 122M0 145Q500 83 1000 145M0 238h1000M500 89v151m-18-1a18 18 0 1 0 36 0m-286-87h-58v66m634-66h58v66" />
-
-          <path class="scene-flight" d="M75 166Q115 125 165 151" />
-          <use href="#football-player" class="scene-player scene-player-pass" transform="translate(52 207) scale(1.35)" />
-          <use href="#football-player" class="scene-player player-blue scene-player-receive" transform="translate(175 194) scale(-1.28 1.28)" />
-          <use href="#football-ball" class="scene-ball scene-ball-pass" transform="translate(88 158)" />
-
-          <path class="scene-flight" d="M241 165Q290 103 351 127" />
-          <path class="hero-scene-flag" d="M224 165v43m0-43 20 7-20 7" />
-          <use href="#football-player" class="scene-player scene-player-kicker scene-player-corner" transform="translate(255 210) scale(1.3)" />
-          <use href="#football-ball" class="scene-ball scene-ball-corner" transform="translate(240 165)" />
-          <path class="hero-scene-goal" d="M351 104h38v65h-38zm10 0v65m10-65v65m10-65v65m10-53h-38m38 18h-38m38 18h-38" />
-
-          <path class="scene-flight" d="M476 169Q528 112 577 135" />
-          <use href="#football-player" class="scene-player scene-player-kicker scene-player-penalty" transform="translate(472 210) scale(1.32)" />
-          <use href="#football-player" class="scene-player player-blue scene-keeper" transform="translate(573 181) scale(1.15)" />
-          <use href="#football-ball" class="scene-ball scene-ball-penalty" transform="translate(492 168)" />
-          <path class="hero-scene-goal" d="M565 100h48v82h-48zm10 0v82m10-82v82m10-82v82m10-70h-48m48 22h-48m48 22h-48m48 22h-48" />
-
-          <path class="scene-flight" d="M668 171Q727 93 795 119" />
-          <use href="#football-player" class="scene-player scene-player-kicker scene-player-free" transform="translate(661 211) scale(1.3)" />
-          <use href="#football-player" class="scene-player player-blue scene-player-wall" transform="translate(725 195) scale(1.05)" />
-          <use href="#football-player" class="scene-player player-blue scene-player-wall" transform="translate(747 195) scale(1.05)" />
-          <use href="#football-player" class="scene-player player-blue scene-player-wall" transform="translate(769 195) scale(1.05)" />
-          <use href="#football-ball" class="scene-ball scene-ball-free" transform="translate(680 169)" />
-          <path class="hero-scene-goal" d="M795 100h42v72h-42zm10 0v72m10-72v72m10-72v72m12-60h-42m42 20h-42m42 20h-42m42 20h-42" />
-
-          <path class="hero-pitch-marking" d="M867 97a38 38 0 1 0 0 76 38 38 0 0 0 0-76" />
-          <path class="scene-flight" d="M873 161q30-20 68-7" />
-          <use href="#football-player" class="scene-player scene-player-kicker scene-player-kickoff" transform="translate(859 204) scale(1.28)" />
-          <use href="#football-player" class="scene-player player-blue scene-player-receive" transform="translate(932 204) scale(-1.24 1.24)" />
-          <use href="#football-ball" class="scene-ball scene-ball-kickoff" transform="translate(882 159)" />
-        </svg>
       </div>
     </section>
 
-    <!-- 2. Daftar Klub -->
+    <!-- 2. Jadwal, skor langsung, dan hasil -->
+    <section class="section section-alt" id="jadwal">
+      <div class="container">
+        <div class="section-head" id="live">
+          <h2 class="section-title">Sedang Berlangsung</h2>
+          <span class="muted-text">Diperbarui otomatis setiap 15 detik</span>
+        </div>
+        <div class="matches-grid" id="liveMatchesGrid" aria-live="polite"></div>
+
+        <div class="section-head">
+          <h2 class="section-title">Jadwal Pertandingan</h2>
+          <span class="muted-text">Pertandingan yang akan berlangsung</span>
+        </div>
+        <div class="matches-grid" id="scheduleGrid"></div>
+
+        <div class="section-head section-head-results" id="hasil">
+          <h2 class="section-title">Hasil Pertandingan</h2>
+          <span class="muted-text">Pertandingan yang telah selesai</span>
+        </div>
+        <div class="matches-grid" id="resultsGrid"></div>
+      </div>
+    </section>
+
+    <!-- 3. Daftar Klub -->
     <section class="section" id="klub">
       <div class="container">
         <div class="section-head motion-reveal">
           <div>
-            <span class="eyebrow">PESERTA TURNAMEN</span>
             <h2 class="section-title">Daftar Klub</h2>
           </div>
           <span class="muted-text">Klik tim untuk melihat klasemen, jadwal, dan riwayat</span>
@@ -192,12 +129,11 @@
       </div>
     </section>
 
-    <!-- 3. Profil Pemain -->
+    <!-- 4. Profil Pemain -->
     <section class="section section-alt" id="pemain">
       <div class="container">
         <div class="section-head motion-reveal">
           <div>
-            <span class="eyebrow">SKUAD PESERTA</span>
             <h2 class="section-title">Profil Pemain</h2>
           </div>
           <div class="filter-bar">
@@ -213,13 +149,12 @@
       </div>
     </section>
 
-    <!-- 4. Klasemen & 5. Top Skor -->
+    <!-- 5. Klasemen & top skor -->
     <section class="section" id="klasemen">
       <div class="container two-col-grid">
         <div>
           <div class="section-head compact motion-reveal">
             <div>
-              <span class="eyebrow">PEROLEHAN POIN</span>
               <h2 class="section-title">Klasemen Turnamen</h2>
             </div>
           </div>
@@ -244,7 +179,6 @@
         <aside id="top-skor">
           <div class="section-head compact motion-reveal">
             <div>
-              <span class="eyebrow">STATISTIK GOL</span>
               <h2 class="section-title">Top Skor</h2>
             </div>
           </div>
@@ -253,44 +187,11 @@
       </div>
     </section>
 
-    <!-- 6. Jadwal Pertandingan & 7. Hasil Pertandingan -->
-    <section class="section section-alt" id="jadwal">
-      <div class="container">
-        <div class="section-head motion-reveal" id="live">
-          <div>
-            <span class="eyebrow">SKOR LANGSUNG</span>
-            <h2 class="section-title">Sedang Berlangsung</h2>
-          </div>
-          <span class="muted-text">Diperbarui otomatis setiap 15 detik</span>
-        </div>
-        <div class="matches-grid" id="liveMatchesGrid" aria-live="polite"></div>
-
-        <div class="section-head motion-reveal">
-          <div>
-            <span class="eyebrow">AGENDA LAGA</span>
-            <h2 class="section-title">Jadwal Pertandingan</h2>
-          </div>
-          <span class="muted-text">Pertandingan yang akan berlangsung</span>
-        </div>
-        <div class="matches-grid" id="scheduleGrid"></div>
-
-        <div class="section-head motion-reveal" id="hasil" style="margin-top:48px;">
-          <div>
-            <span class="eyebrow">SKOR AKHIR</span>
-            <h2 class="section-title">Hasil Pertandingan</h2>
-          </div>
-          <span class="muted-text">Pertandingan yang telah selesai</span>
-        </div>
-        <div class="matches-grid" id="resultsGrid"></div>
-      </div>
-    </section>
-
-    <!-- 8. Bagan Sistem Gugur -->
+    <!-- 6. Bagan Sistem Gugur -->
     <section class="section" id="bagan">
       <div class="container">
         <div class="section-head motion-reveal">
           <div>
-            <span class="eyebrow">FASE KNOCKOUT</span>
             <h2 class="section-title">Bagan Sistem Gugur</h2>
           </div>
           <span class="muted-text">Alur pertandingan mulai babak awal hingga final</span>
@@ -361,7 +262,6 @@
 
       <!-- VIEW 2: LUPA PASSWORD (MINTA TOKEN) -->
       <div id="authForgotView" class="hidden">
-        <span class="badge-pill">PEMULIHAN AKUN</span>
         <h2 class="modal-title">Lupa Password</h2>
         <p class="muted-text" style="margin-bottom:16px;">
           Masukkan email admin yang terdaftar. Jika konfigurasi email aktif, token reset akan dikirim ke email.
@@ -379,7 +279,6 @@
 
       <!-- VIEW 3: RESET PASSWORD BARU -->
       <div id="authResetView" class="hidden">
-        <span class="badge-pill">ATUR ULANG PASSWORD</span>
         <h2 class="modal-title">Password Baru</h2>
         <p class="muted-text" style="margin-bottom:12px;">
           Jika email terdaftar, gunakan token yang dikirim ke email lalu buat password minimal 12 karakter.
@@ -424,7 +323,7 @@
 
   <div class="image-lightbox hidden" id="imageLightbox" role="dialog" aria-modal="true" aria-label="Pratinjau gambar">
     <button class="image-lightbox-close" id="closeImageLightbox" type="button" aria-label="Tutup gambar">&times;</button>
-    <img id="imageLightboxContent" alt="" />
+    <img id="imageLightboxContent" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="" />
   </div>
 
   <script defer src="js/vendor/gsap.min.js"></script>

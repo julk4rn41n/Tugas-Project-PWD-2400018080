@@ -1,0 +1,137 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: full · modes: light+dark
+ * paper: oklch(97% 0.006 165) · accent: oklch(46% 0.11 165) · display: Barlow Condensed · body: Plus Jakarta Sans
+ * nav: compact masthead with retained destinations · signature: API-driven match scores · states: loading, empty, error, full
+ * axes: green-tinted paper / existing type / restrained green · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R5 V4 · weakest: E, state density is handled with real match rows, not more decoration */
+:root {
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 1.728rem;
+  --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem;
+  --text-display: 1.728rem;
+  --text-section: 1.2rem;
+  --text-title: 1rem;
+  --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+  --container: 1440px;
+  --gutter: 48px;
+  --gap-columns: 24px;
+  --section-gap-s: 56px;
+  --section-gap: 72px;
+  --section-gap-l: 96px;
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+
+  --color-paper: oklch(97% 0.006 165);
+  --color-paper-2: oklch(94% 0.01 165);
+  --color-paper-3: oklch(91% 0.014 165);
+  --color-ink: oklch(24% 0.026 165);
+  --color-ink-2: oklch(42% 0.032 165);
+  --color-muted: oklch(48% 0.03 165);
+  --color-rule: oklch(85% 0.014 165);
+  --color-accent: oklch(46% 0.11 165);
+  --color-accent-ink: oklch(98% 0.006 165);
+  --color-focus: oklch(52% 0.15 165);
+  --color-error: oklch(55% 0.17 25);
+  --color-success: oklch(46% 0.11 165);
+  --color-warning: oklch(58% 0.12 75);
+  --color-info: oklch(55% 0.08 240);
+  --color-backdrop: oklch(16% 0.02 165 / 0.76);
+  --color-accent-soft: color-mix(in oklab, var(--color-accent) 12%, var(--color-paper));
+  --color-error-soft: color-mix(in oklab, var(--color-error) 12%, var(--color-paper));
+  --color-warning-soft: color-mix(in oklab, var(--color-warning) 14%, var(--color-paper));
+  --color-info-soft: color-mix(in oklab, var(--color-info) 12%, var(--color-paper));
+
+  --font-display: "Barlow Condensed", "Plus Jakarta Sans", sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-outlier: var(--font-body);
+  --display-weight: 700;
+  --radius-card: 12px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+  --shadow-card: 0 1px 2px oklch(20% 0.01 165 / 0.05);
+  --tracking-display: -0.01em;
+
+  --font-sans: var(--font-body);
+  --bg: var(--color-paper);
+  --bg-alt: var(--color-paper-2);
+  --card: var(--color-paper-3);
+  --card-hover: var(--color-paper-2);
+  --border: var(--color-rule);
+  --border-strong: var(--color-ink-2);
+  --text: var(--color-ink);
+  --text-muted: var(--color-muted);
+  --accent: var(--color-accent);
+  --accent-bright: var(--color-accent);
+  --accent-dim: var(--color-accent-soft);
+  --amber: var(--color-warning);
+  --red: var(--color-error);
+  --red-dim: var(--color-error-soft);
+  --blue: var(--color-info);
+  --blue-dim: var(--color-info-soft);
+  --header-surface: var(--color-paper);
+  --pill-surface: var(--color-paper-2);
+  --status-warning-surface: var(--color-warning-soft);
+  --status-warning-border: var(--color-warning);
+  --status-warning-text: var(--color-ink);
+  --status-loading-surface: var(--color-info-soft);
+  --status-loading-border: var(--color-info);
+  --status-loading-text: var(--color-ink);
+  --badge-border: var(--color-rule);
+  --skeleton-base: var(--color-paper-2);
+  --skeleton-highlight: var(--color-paper-3);
+  --upload-blue: var(--color-info);
+  --danger-text: var(--color-error);
+  --footer-surface: var(--color-paper-2);
+  --mobile-tab-surface: var(--color-paper);
+  --accent-button-text: var(--color-accent-ink);
+  --accent-hover-text: var(--color-accent-ink);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --transition: var(--dur-short) var(--ease-out);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(14% 0.014 165);
+  --color-paper-2: oklch(18% 0.018 165);
+  --color-paper-3: oklch(22% 0.022 165);
+  --color-ink: oklch(94% 0.01 165);
+  --color-ink-2: oklch(82% 0.018 165);
+  --color-muted: oklch(72% 0.02 165);
+  --color-rule: oklch(30% 0.018 165);
+  --color-accent: oklch(63% 0.11 165);
+  --color-accent-ink: oklch(17% 0.02 165);
+  --color-focus: oklch(70% 0.14 165);
+  --color-error: oklch(73% 0.14 25);
+  --color-success: oklch(63% 0.11 165);
+  --color-warning: oklch(78% 0.12 75);
+  --color-info: oklch(74% 0.08 240);
+  --color-backdrop: oklch(8% 0.02 165 / 0.8);
+}
