@@ -107,10 +107,10 @@
     [els.themeToggle, els.mobileThemeToggle].forEach((button) => {
       button.setAttribute("aria-pressed", String(isDark));
       button.setAttribute("aria-label", isDark ? "Aktifkan mode terang" : "Aktifkan mode gelap");
-      button.querySelector(".theme-toggle-label").textContent =
-        button === els.themeToggle
-          ? (isDark ? "Mode Terang" : "Mode Gelap")
-          : (isDark ? "Terang" : "Gelap");
+      if (button === els.mobileThemeToggle) {
+        const label = button.querySelector(".theme-toggle-label");
+        if (label) label.textContent = isDark ? "Terang" : "Gelap";
+      }
     });
   }
 
@@ -638,7 +638,7 @@
       els.loginError.textContent = err.message;
     } finally {
       els.loginSubmitBtn.disabled = false;
-      els.loginSubmitBtn.textContent = "Masuk & Dapatkan JWT";
+      els.loginSubmitBtn.textContent = "Masuk";
     }
   }
 

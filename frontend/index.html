@@ -36,7 +36,6 @@
         <button class="btn btn-sm btn-outline theme-toggle" id="themeToggle" type="button" aria-label="Aktifkan mode gelap" aria-pressed="false">
           <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z" /></svg>
           <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
-          <span class="theme-toggle-label">Mode Gelap</span>
         </button>
         <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Buka menu navigasi" aria-expanded="false" type="button">
           <span></span><span></span><span></span>
@@ -55,7 +54,7 @@
     <div class="container">
       <div class="admin-header">
         <div>
-          <span class="eyebrow">DASHBOARD ADMINISTRATOR • AUTENTIKASI JWT</span>
+          <span class="eyebrow">DASHBOARD ADMINISTRATOR</span>
           <h1 class="page-title">Pengelolaan Data Turnamen</h1>
         </div>
         <div class="admin-header-actions">
@@ -337,11 +336,7 @@
 
       <!-- VIEW 1: LOGIN -->
       <div id="authLoginView">
-        <span class="badge-pill">AUTENTIKASI JWT</span>
         <h2 id="loginModalTitle" class="modal-title">Login Administrator</h2>
-        <p class="muted-text" style="margin-bottom:16px;">
-          Masukkan username dan password administrator. Server PHP akan menerbitkan JWT (JSON Web Token) untuk akses CRUD REST API.
-        </p>
         <form id="adminLoginForm" class="crud-form">
           <div class="form-group">
             <label for="loginUsername">Username</label>
@@ -352,7 +347,7 @@
             <input type="password" id="loginPassword" placeholder="Masukkan password..." required autocomplete="current-password" />
           </div>
           <p class="form-error" id="loginError" aria-live="polite"></p>
-          <button type="submit" class="btn btn-accent" id="loginSubmitBtn" style="width:100%;">Masuk &amp; Dapatkan JWT</button>
+          <button type="submit" class="btn btn-accent" id="loginSubmitBtn" style="width:100%;">Masuk</button>
           <div style="display:flex;justify-content:flex-end;align-items:center;margin-top:8px;">
             <button type="button" id="showForgotBtn" class="btn-xs" style="background:none;border:none;color:var(--accent-bright);cursor:pointer;text-decoration:underline;">Lupa Password?</button>
           </div>
