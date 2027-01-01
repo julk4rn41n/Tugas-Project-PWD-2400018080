@@ -8,6 +8,7 @@ Frontend menggunakan HTML, CSS, dan JavaScript modern dengan Fetch API. Data dip
 - Tampilan pertandingan Berlangsung (LIVE) dan hasil adu penalti; data pertandingan diperbarui otomatis tiap 15 detik saat tab aktif.
 - Klik kartu pertandingan untuk melihat skor, timer kick-off, gol/penalti, kartu, cedera, formasi, susunan, pergantian, dan timeline event.
 - Admin dapat mengelola formasi/susunan pemain dan mencatat atau menghapus event; klik pemain pada susunan untuk melihat profil, foto, nomor punggung, gol, dan assist.
+- Posisi pemain profesional dapat dipilih terperinci: GK, CB, LB, RB, LWB, RWB, CDM, CM, CAM, LM, RM, LW, RW, CF, SS, dan ST. Kode posisi umum lama tetap tersedia untuk kompatibilitas; filter posisi mendukung posisi spesifik maupun seluruh lini.
 - Klik kartu tim untuk melihat posisi klasemen aktif beserta poin, jadwal mendatang, dan area riwayat posisi kejuaraan (menunggu data historis dari admin).
 - Indikator loading pada ringkasan, klub, pemain, klasemen, jadwal, dan bagan.
 - Pesan error API beserta tombol `Coba Lagi`.
@@ -61,6 +62,7 @@ Library animasi lokal di `js/vendor/`: GSAP 3.13.0, Motion 12.23.24, dan Lenis 1
 13. Klik kartu pertandingan untuk membuka detail; saat login sebagai admin, simpan susunan dan catat gol, penalti berhasil/gagal, kartu, cedera, atau pergantian. Pastikan skor dan statistik gol/assist mengikuti event serta timer live bertambah sejak status diubah menjadi Berlangsung.
 14. Klik foto/nama pemain pada susunan pertandingan dan pastikan profil, nomor punggung, total gol, dan assist tampil.
 15. Klik kartu tim dan pastikan peringkat serta poinnya sama dengan klasemen, jadwal mendatang hanya berisi pertandingan tim tersebut, dan riwayat kejuaraan menampilkan pesan kosong sampai data historis tersedia.
+16. Pada admin, buat/edit pemain dan susunan pertandingan dengan posisi spesifik (contoh CDM atau LWB); pastikan pilihan juga tersedia pada filter pemain dan susunan tampil pada lini lapangan yang benar.
 
 ## Aksesibilitas UI
 

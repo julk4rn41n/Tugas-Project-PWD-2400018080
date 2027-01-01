@@ -46,6 +46,17 @@ function input_string(array $input, string $key, int $maxLength, bool $required 
     return $value;
 }
 
+function is_valid_football_position(string $position): bool
+{
+    return in_array($position, [
+        'GK',
+        'CB', 'LB', 'RB', 'LWB', 'RWB',
+        'CDM', 'CM', 'CAM', 'LM', 'RM',
+        'LW', 'RW', 'CF', 'SS', 'ST',
+        'DF', 'MF', 'FW',
+    ], true);
+}
+
 function input_integer(
     array $input,
     string $key,

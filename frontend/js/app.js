@@ -4,6 +4,54 @@
 
 (function () {
   const API = window.TournamentAPI;
+  const FOOTBALL_POSITION_GROUPS = [
+    {
+      filter: "GK",
+      label: "Penjaga gawang",
+      positions: [{ code: "GK", label: "GK · Kiper" }]
+    },
+    {
+      filter: "DF",
+      label: "Bek",
+      positions: [
+        { code: "CB", label: "CB · Bek tengah" },
+        { code: "LB", label: "LB · Bek kiri" },
+        { code: "RB", label: "RB · Bek kanan" },
+        { code: "LWB", label: "LWB · Bek sayap kiri" },
+        { code: "RWB", label: "RWB · Bek sayap kanan" },
+        { code: "DF", label: "DF · Bek (umum)" }
+      ]
+    },
+    {
+      filter: "MF",
+      label: "Gelandang",
+      positions: [
+        { code: "CDM", label: "CDM · Gelandang bertahan" },
+        { code: "CM", label: "CM · Gelandang tengah" },
+        { code: "CAM", label: "CAM · Gelandang serang" },
+        { code: "LM", label: "LM · Gelandang kiri" },
+        { code: "RM", label: "RM · Gelandang kanan" },
+        { code: "MF", label: "MF · Gelandang (umum)" }
+      ]
+    },
+    {
+      filter: "FW",
+      label: "Penyerang",
+      positions: [
+        { code: "LW", label: "LW · Sayap kiri" },
+        { code: "RW", label: "RW · Sayap kanan" },
+        { code: "CF", label: "CF · Penyerang tengah" },
+        { code: "SS", label: "SS · Penyerang kedua" },
+        { code: "ST", label: "ST · Striker" },
+        { code: "FW", label: "FW · Penyerang (umum)" }
+      ]
+    }
+  ];
+  const FOOTBALL_POSITION_GROUP = Object.fromEntries(
+    FOOTBALL_POSITION_GROUPS.flatMap((group) =>
+      group.positions.map((position) => [position.code, group.filter])
+    )
+  );
 
   const state = {
     loading: true,
@@ -384,6 +432,7 @@
 
     renderClubs();
     populatePlayerClubFilter();
+    populatePlayerPositionFilter();
     renderPlayers();
     renderStandings();
     renderTopScorers();
@@ -478,6 +527,29 @@
     clubDetailTrigger = null;
   }
 
+  function populatePlayerPositionFilter() {
+    const options = FOOTBALL_POSITION_GROUPS.map((group) => `
+      <optgroup label="${group.label}">
+        <option value="group:${group.filter}">Semua ${group.label.toLowerCase()}</option>
+        ${group.positions.map((position) =>
+          `<option value="${position.code}">${position.label}</option>`
+        ).join("")}
+      </optgroup>
+    `).join("");
+    els.playerPosFilter.innerHTML = `<option value="">Semua Posisi</option>${options}`;
+    els.playerPosFilter.value = state.selectedPosFilter;
+  }
+
+  function footballPositionOptionsHtml(selectedPosition = "") {
+    return FOOTBALL_POSITION_GROUPS.map((group) => `
+      <optgroup label="${group.label}">
+        ${group.positions.map((position) => `
+          <option value="${position.code}" ${selectedPosition === position.code ? "selected" : ""}>${position.label}</option>
+        `).join("")}
+      </optgroup>
+    `).join("");
+  }
+
   // 3. Profil Pemain
   function populatePlayerClubFilter() {
     const clubs = state.data.klub || [];
@@ -490,7 +562,12 @@
   function renderPlayers() {
     const list = (state.data.pemain || []).filter((p) => {
       const okClub = !state.selectedClubFilter || String(p.id_klub) === String(state.selectedClubFilter);
-      const okPos = !state.selectedPosFilter || p.posisi.toUpperCase() === state.selectedPosFilter;
+      const position = String(p.posisi || "").toUpperCase();
+      const selectedPosition = state.selectedPosFilter;
+      const okPos = !selectedPosition
+        || (selectedPosition.startsWith("group:")
+          ? FOOTBALL_POSITION_GROUP[position] === selectedPosition.slice(6)
+          : position === selectedPosition);
       return okClub && okPos;
     });
 
@@ -735,13 +812,14 @@
     const players = team.pemain || [];
     const activeIds = getActiveMatchPlayers(team, events);
     const activePlayers = players.filter((player) => activeIds.has(Number(player.id_pemain)));
-    const positionOrder = ["GK", "DF", "MF", "FW"];
-    const positionGroups = positionOrder.map((position) => {
-      const groupPlayers = activePlayers.filter((player) => player.posisi_lapangan === position);
+    const positionGroups = FOOTBALL_POSITION_GROUPS.map((group) => {
+      const groupPlayers = activePlayers.filter((player) =>
+        FOOTBALL_POSITION_GROUP[player.posisi_lapangan] === group.filter
+      );
       if (!groupPlayers.length) return "";
       return `
         <div class="match-pitch-line">
-          <span class="match-pitch-position">${position}</span>
+          <span class="match-pitch-position">${group.label}</span>
           <div class="match-pitch-players">
             ${groupPlayers.map((player) => renderMatchPlayerButton(
               player,
@@ -844,7 +922,7 @@
                         <option value="substitute" ${row?.peran === "substitute" ? "selected" : ""}>Cadangan</option>
                       </select>
                       <select aria-label="Posisi ${esc(player.nama_pemain)}" data-lineup-position>
-                        ${["GK", "DF", "MF", "FW"].map((position) => `<option value="${position}" ${(row?.posisi_lapangan || player.posisi) === position ? "selected" : ""}>${position}</option>`).join("")}
+                        ${footballPositionOptionsHtml(row?.posisi_lapangan || player.posisi)}
                       </select>
                       <input type="hidden" data-lineup-order value="${row?.urutan ?? index}" />
                     </div>
@@ -1507,7 +1585,7 @@
                 <label>Posisi</label>
                 <select name="posisi" required>
                   <option value="">-- Pilih Posisi --</option>
-                  ${["GK", "DF", "MF", "FW"].map((pos) => `<option value="${pos}" ${item?.posisi === pos ? "selected" : ""}>${pos}</option>`).join("")}
+                  ${footballPositionOptionsHtml(item?.posisi || "GK")}
                 </select>
               </div>
               <div class="form-group">

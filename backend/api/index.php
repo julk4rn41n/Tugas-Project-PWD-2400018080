@@ -393,8 +393,8 @@ try {
             $nomor = input_integer($body, 'nomor_punggung', 1, 99);
             $foto = input_string($body, 'foto', 255, false);
             $golAwal = input_integer($body, 'jumlah_gol', 0, 100000, 0);
-            if (!in_array($posisi, ['GK', 'DF', 'MF', 'FW'], true)) {
-                json_error(422, 'Posisi pemain harus GK, DF, MF, atau FW.');
+            if (!is_valid_football_position($posisi)) {
+                json_error(422, 'Posisi pemain tidak termasuk dalam daftar posisi sepak bola yang didukung.');
             }
             require_resource_exists($pdo, 'klub', $idKlub);
 
@@ -424,8 +424,8 @@ try {
             $posisi = strtoupper(input_string($body, 'posisi', 30));
             $nomor = input_integer($body, 'nomor_punggung', 1, 99);
             $foto = input_string($body, 'foto', 255, false);
-            if (!in_array($posisi, ['GK', 'DF', 'MF', 'FW'], true)) {
-                json_error(422, 'Posisi pemain harus GK, DF, MF, atau FW.');
+            if (!is_valid_football_position($posisi)) {
+                json_error(422, 'Posisi pemain tidak termasuk dalam daftar posisi sepak bola yang didukung.');
             }
             require_resource_exists($pdo, 'klub', $idKlub);
             $oldClubStmt = $pdo->prepare('SELECT id_klub FROM pemain WHERE id_pemain = ?');
@@ -828,8 +828,8 @@ function save_match_lineups(PDO $pdo, int $matchId, array $body): void
             if (!in_array($role, ['starter', 'substitute'], true)) {
                 json_error(422, 'Peran pemain harus starter atau substitute.');
             }
-            if (!in_array($position, ['GK', 'DF', 'MF', 'FW'], true)) {
-                json_error(422, 'Posisi lapangan harus GK, DF, MF, atau FW.');
+            if (!is_valid_football_position($position)) {
+                json_error(422, 'Posisi lapangan tidak termasuk dalam daftar posisi sepak bola yang didukung.');
             }
             if ($role === 'starter') {
                 $starterCount++;

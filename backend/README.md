@@ -25,6 +25,8 @@ Login admin yang berhasil maupun gagal dicatat sebagai JSON pada PHP/server erro
 
 Pertandingan menerima `status_pertandingan` (`scheduled`, `live`, atau `finished`), `skor_home`/`skor_away`, serta pasangan opsional `skor_penalti_home`/`skor_penalti_away`. Skor reguler wajib untuk status live/finished; skor penalti hanya diterima saat skor reguler imbang. Klasemen menghitung pertandingan berstatus `finished` saja.
 
+Posisi pemain dan posisi lapangan menerima `GK`; bek `CB`, `LB`, `RB`, `LWB`, `RWB`; gelandang `CDM`, `CM`, `CAM`, `LM`, `RM`; serta penyerang `LW`, `RW`, `CF`, `SS`, `ST`. Kode umum lama `DF`, `MF`, dan `FW` tetap diterima untuk kompatibilitas data yang sudah ada.
+
 Detail pertandingan publik tersedia melalui `GET /api/index.php?route=pertandingan/{id}/detail`. Admin dapat menyimpan formasi/susunan lewat `PUT .../susunan`, mencatat gol, penalti, kartu, cedera, dan pergantian lewat `POST .../events`, serta menghapus event lewat `DELETE /api/index.php?route=pertandingan-event/{id}`. Timer live menggunakan waktu kick-off yang dicatat saat status pertandingan beralih ke `live`. Untuk database production yang sudah ada, jalankan migrasi terbaru di `database/migrate_production.sql` sebelum merilis kode frontend/backend.
 
 Respons menggunakan status HTTP sesuai hasil: 200/201 untuk berhasil, 400 untuk JSON rusak, 401 untuk autentikasi wajib/tidak valid, 403 untuk origin atau role yang tidak diizinkan, 404 untuk endpoint/data yang tidak ditemukan, 409 untuk konflik data, 422 untuk input yang tidak valid, serta 500 untuk kesalahan server.
@@ -41,5 +43,6 @@ Request opsional paling akhir menguji status 500 saat database tidak tersedia. J
 
 - Skema baru: `database/schema.sql`
 - Migrasi database lama: `database/migrate_production.sql`
+- Uji validasi posisi: `php tests/football_positions_test.php` dari folder `backend/`.
 - Jalankan Composer dari folder `backend/`.
 - Secret dan kredensial harus diberikan melalui environment, bukan dimasukkan ke source atau collection.
