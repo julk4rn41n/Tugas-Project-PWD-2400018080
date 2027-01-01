@@ -24,6 +24,8 @@ Login dibatasi maksimal 10 percobaan per 15 menit untuk setiap IP dan identitas 
 
 Respons menggunakan status HTTP sesuai hasil: 200/201 untuk berhasil, 400 untuk JSON rusak, 401 untuk autentikasi wajib/tidak valid, 403 untuk origin atau role yang tidak diizinkan, 404 untuk endpoint/data yang tidak ditemukan, 409 untuk konflik data, 422 untuk input yang tidak valid, serta 500 untuk kesalahan server.
 
+Pesan validasi dan autentikasi tetap menjelaskan tindakan yang perlu dilakukan. Jika body respons tidak memiliki pesan, antarmuka memakai fallback yang tidak menampilkan teks status seperti `HTTP 400`. Status HTTP tetap digunakan untuk alur aplikasi. Detail exception internal dicatat melalui log server; stack trace tidak dikirim ke klien.
+
 ## Pengujian Postman
 
 Impor `postman/TournamentArena_M2.postman_collection.json`. Isi `admin_username` dan `admin_password` lewat variabel lokal Postman, lalu jalankan request sesuai urutannya. Collection menguji akses visitor, login admin/JWT, CRUD klub, dan respons 200/201/400/401/403/404/409/422. Request create/update/delete membuat dan menghapus klub uji sendiri; gunakan database pengujian, bukan database produksi.

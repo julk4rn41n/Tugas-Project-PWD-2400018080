@@ -23,6 +23,23 @@ window.TournamentAPI = (function () {
     return sessionStorage.getItem("ta_jwt_token") || "";
   }
 
+  function fallbackErrorMessage(status) {
+    if (status === 0 || status === 408) return "Layanan sementara tidak tersedia. Coba lagi nanti.";
+    if (status === 400 || status === 422) return "Permintaan tidak dapat diproses. Periksa kembali data.";
+    if (status === 401) return "Sesi tidak dapat diverifikasi. Silakan masuk kembali.";
+    if (status === 403) return "Permintaan tidak dapat diproses.";
+    if (status === 404) return "Data atau halaman yang diminta tidak tersedia.";
+    if (status === 409) return "Perubahan tidak dapat diproses. Muat ulang halaman lalu coba lagi.";
+    if (status === 429) return "Terlalu banyak percobaan. Silakan coba lagi nanti.";
+    if (status >= 500) return "Terjadi gangguan layanan. Silakan coba lagi nanti.";
+    return "Permintaan tidak dapat diproses.";
+  }
+
+  function apiErrorMessage(message, status) {
+    const text = typeof message === "string" ? message.trim() : "";
+    return text && !/^HTTP\s+\d{3}\b/i.test(text) ? text : fallbackErrorMessage(status);
+  }
+
   function setToken(token, username) {
     if (token) {
       sessionStorage.setItem("ta_jwt_token", token);
@@ -57,7 +74,7 @@ window.TournamentAPI = (function () {
       const res = await fetch(`${API_BASE}?route=${encodeURIComponent(cleanRoute)}`, opts);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const err = new Error(data.error || `HTTP ${res.status}`);
+        const err = new Error(apiErrorMessage(data.error, res.status));
         err.status = res.status;
         throw err;
       }
@@ -97,7 +114,7 @@ window.TournamentAPI = (function () {
           return;
         }
         if (xhr.status < 200 || xhr.status >= 300) {
-          reject(Object.assign(new Error(data.error || `Upload gagal (${xhr.status})`), { status: xhr.status }));
+          reject(Object.assign(new Error(apiErrorMessage(data.error, xhr.status)), { status: xhr.status }));
           return;
         }
         if (!data.path) {

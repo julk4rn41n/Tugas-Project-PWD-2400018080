@@ -7,6 +7,7 @@ Frontend menggunakan HTML, CSS, dan JavaScript modern dengan Fetch API. Data dip
 - Fetch data overview melalui PHP REST API.
 - Indikator loading pada ringkasan, klub, pemain, klasemen, jadwal, dan bagan.
 - Pesan error API beserta tombol `Coba Lagi`.
+- Pesan error API tetap memberi arahan yang berguna; fallback tidak menampilkan teks status HTTP mentah.
 - Empty state untuk filter, daftar kosong, jadwal kosong, dan fase gugur kosong.
 - Filter pemain berdasarkan klub dan posisi.
 - Modal login admin dengan validasi frontend dan feedback error.
