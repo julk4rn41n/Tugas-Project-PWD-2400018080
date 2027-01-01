@@ -1,4 +1,4 @@
-FROM php:8.3-apache
+FROM php:8.3-apache@sha256:358bdcd2649e07dd0a5f77e0e2790d55665685c313c138e9d3e9cd8183e3ebdc
 
 ENV TA_STORAGE_DRIVER=s3
 
@@ -11,7 +11,7 @@ RUN apt-get update \
 RUN printf '%s\n' 'upload_max_filesize=4M' 'post_max_size=5M' \
     > /usr/local/etc/php/conf.d/tournament-arena-uploads.ini
 
-COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+COPY --from=composer:2@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e /usr/bin/composer /usr/local/bin/composer
 WORKDIR /var/www/html
 
 COPY backend/composer.json backend/composer.lock /tmp/

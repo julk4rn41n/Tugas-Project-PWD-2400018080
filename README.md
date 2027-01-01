@@ -28,6 +28,7 @@ Frontend tersedia di [frontend/](frontend/) dan didokumentasikan pada [frontend/
 ## Deploy aplikasi lengkap ke Vercel Container Beta
 
 Vercel menjalankan PHP melalui Container Runtime Beta. Repository ini memakai Dockerfile Apache/PHP sehingga frontend dan API berada pada origin yang sama. Database MySQL, object storage upload, serta layanan email tetap harus disediakan di luar container.
+Dockerfile mengunci image PHP dan Composer ke digest resmi agar isi image build tetap konsisten; perbarui digest saat memperbarui versi image.
 
 1. Buat database MySQL terkelola yang menerima koneksi TLS dari Vercel. Jika provider membatasi IP masuk, pastikan paket/provider database mendukung koneksi dari Vercel (atau egress IP yang dapat diizinkan). Impor [backend/database/schema.sql](backend/database/schema.sql), unduh sertifikat CA TLS dari penyedia database, dan siapkan user database khusus.
 2. Buat bucket object storage yang kompatibel S3, atur domain/URL publik read-only untuk gambar, lalu siapkan access key terbatas pada bucket tersebut.
